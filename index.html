@@ -211,7 +211,7 @@
       </div>
       <details class="settings">
         <summary>کلیدها، فقط روی همین مرورگر</summary>
-        <p class="hint">برای شنیدن ویس، کلید Gemini لازم است و فقط روی همین مرورگر می‌ماند. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
+        <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
         <textarea id="voiceText" placeholder="اگر میکروفون نبود، اینجا بنویس." style="margin-bottom:8px"></textarea>
         <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
         <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
@@ -737,6 +737,78 @@
           reader.readAsDataURL(blob);
         });
       }
+      function geminiPrompt(projects, sourceLine) {
+        const catalog = (projects || []).map((project) => ({
+          id: project.id,
+          name: project.name,
+          processes: [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []).map((item) => item.name),
+          status: project.statusText,
+          progress: project.progress
+        }));
+        return [
+          "تو دستیار به‌روزرسانی داشبورد پروژه هستی. فقط JSON برگردان.",
+          "شکل خروجی: {\"transcript\":\"حرف کامل کاربر\",\"actions\":[...]}",
+          "پروژه‌های موجود:",
+          JSON.stringify(catalog),
+          "قواعد:",
+          "- transcript باید عین حرف کاربر باشد، خلاصه یا فقط اسم پروژه نباشد.",
+          "- اگر پروژه مشخص است type=update_project و projectId همان id باشد.",
+          "- updateText همان بخش کامل حرف کاربر درباره آن پروژه باشد.",
+          "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
+          "- newStatusText یک برچسب کوتاه از وضعیت واقعی.",
+          "- newStatusTone یکی از green، blue، amber، violet. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
+          "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
+          "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
+          "- پروژه جدید فقط اگر صریحاً گفت یک پروژه جدید اضافه کن.",
+          "- اگر پروژه مشخص نیست actions خالی باشد.",
+          "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
+          sourceLine
+        ].join("\n");
+      }
+      function parseGeminiJson(raw) {
+        const text = String(raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/```$/, "");
+        return JSON.parse(text);
+      }
+      async function askGemini(apiKey, parts) {
+        const models = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
+        for (const model of models) {
+          const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 45000);
+          let res;
+          try {
+            res = await fetch(url, {
+              method: "POST",
+              signal: controller.signal,
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ role: "user", parts: parts }],
+                generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
+              })
+            });
+          } catch (err) {
+            continue;
+          } finally {
+            clearTimeout(timer);
+          }
+          const body = await res.text();
+          if (!res.ok) {
+            if (/API key not valid|API_KEY_INVALID|API key expired/i.test(body)) throw new Error("key");
+            continue;
+          }
+          try {
+            const data = JSON.parse(body);
+            const content = (((data || {}).candidates || [])[0] || {}).content;
+            const rawText = ((content && content.parts) || []).map((part) => part.text || "").join("");
+            const parsed = parseGeminiJson(rawText);
+            parsed.engine = model;
+            return parsed;
+          } catch (err) {
+            continue;
+          }
+        }
+        throw new Error("gemini");
+      }
       async function readVoice() {
         if (listening) await stopRecorder();
         const text = document.getElementById("voiceText").value.trim();
@@ -755,25 +827,54 @@
           payload.mimeType = recordBlob.type || "audio/webm";
         }
         let result = null;
-        const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
-          ? ["/api/interpret"]
-          : ["http://127.0.0.1:8787/api/interpret"];
-        for (const url of urls) {
+        if (payload.apiKey && window.HrInterpret) {
           try {
-            const res = await fetch(url, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload)
-            });
-            const data = await res.json().catch(() => null);
-            if (!res.ok || !data) continue;
-            result = data;
-            break;
-          } catch (e) {}
+            const source = payload.audioBase64
+              ? "به فایل صوتی پیوست گوش بده و حرف را کامل در transcript بنویس."
+              : ("متن کاربر:\n" + text);
+            const parts = [{ text: geminiPrompt(state.projects, source) }];
+            if (payload.audioBase64) {
+              parts.push({
+                inline_data: {
+                  mime_type: String(payload.mimeType || "audio/webm").split(";")[0] || "audio/webm",
+                  data: payload.audioBase64
+                }
+              });
+            }
+            const gemini = await askGemini(payload.apiKey, parts);
+            const heard = payload.audioBase64 ? String(gemini.transcript || "").trim() : text;
+            result = window.HrInterpret.chooseResult(gemini, heard || text, state.projects);
+            result.transcript = heard || result.transcript || "";
+            if (payload.audioBase64 && !result.transcript && !(result.actions || []).length) {
+              result = { actions: [], transcript: "", error: "از ویس حرفی شنیده نشد. یک بار دیگر ضبط کن." };
+            }
+          } catch (err) {
+            if (err && err.message === "key") {
+              result = { actions: [], error: "کلید Gemini پذیرفته نشد. همان کلید را دوباره در بخش کلیدها ذخیره کن." };
+            }
+          }
+        }
+        if (!result) {
+          const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+            ? ["/api/interpret"]
+            : ["http://127.0.0.1:8787/api/interpret"];
+          for (const url of urls) {
+            try {
+              const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+              });
+              const data = await res.json().catch(() => null);
+              if (!res.ok || !data) continue;
+              result = data;
+              break;
+            } catch (e) {}
+          }
         }
         if (!result) {
           result = payload.audioBase64
-            ? { actions: [], error: "پردازش انجام نشد. همین صفحه را یک بار تازه کن و دوباره بزن." }
+            ? { actions: [], error: "پردازش انجام نشد. صفحه را یک بار تازه کن و دوباره بزن." }
             : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
         }
         button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
