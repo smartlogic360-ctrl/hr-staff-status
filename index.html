@@ -113,6 +113,17 @@
     .kids { margin-top: 10px; padding: 8px; border-radius: 12px; background: #f3f2ee; display: grid; gap: 6px; }
     .kids-label { margin: 0 2px 2px; font-size: 11px; font-weight: 700; color: var(--muted); }
     .track { height: 8px; background: #eeeae4; border-radius: 99px; overflow: hidden; }
+    .bar .track { position: relative; height: 32px; display: flex; align-items: center; }
+    .bar .track.ok { background: var(--ok-bg); }
+    .bar .track.flow { background: var(--flow-bg); }
+    .bar .track.stuck { background: var(--stuck-bg); }
+    .bar .track.wait { background: var(--wait-bg); }
+    .bar .track .fill { position: absolute; right: 0; bottom: 0; height: 4px; top: auto; }
+    .track-label {
+      position: relative; z-index: 1; min-width: 0; padding: 0 12px;
+      font-size: 12px; font-weight: 700; line-height: 1.3;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .fill { height: 100%; border-radius: 99px; width: 0; transition: width .45s ease; }
     .pct { font-size: 12px; color: var(--muted); text-align: left; }
     .card .pct { text-align: right; margin-top: 2px; }
@@ -254,13 +265,7 @@
     </header>
     <div class="mix" id="mix" aria-hidden="true"></div>
     <section class="signals" id="signals"></section>
-    <section class="split">
-      <div class="panel" id="chart"></div>
-      <div>
-        <div class="panel" id="stuck"></div>
-        <div class="panel" id="todayReport" style="margin-top:16px"></div>
-      </div>
-    </section>
+    <section class="panel" id="chart"></section>
     <section class="projects" id="projects"></section>
   </div>
 
@@ -292,7 +297,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261130g"></script>
+  <script src="interpret.js?v=20261130h"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -306,7 +311,7 @@
         || (!onGithubPages && (location.pathname === "/" || location.pathname === "/index.html"));
 
       const STATUS_OPTIONS = [
-        { label: "لانچ‌شده", tone: "green" },
+        { label: "در حال اجرا", tone: "green" },
         { label: "در حال انجام", tone: "blue" },
         { label: "در حال اصلاح فرآیند", tone: "blue" },
         { label: "در حال تحلیل", tone: "blue" },
@@ -316,7 +321,7 @@
         { label: "منتظر مدیر", tone: "violet" }
       ];
       const SIGNALS = [
-        { id: "ok", label: "لانچ‌شده" },
+        { id: "ok", label: "در حال اجرا" },
         { id: "flow", label: "در حال انجام" },
         { id: "stuck", label: "گیرکرده" },
         { id: "wait", label: "منتظر مدیر" }
@@ -506,26 +511,14 @@
           const count = processCount(project);
           const list = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
           const chip = count > 1 ? '<span class="count">' + fa(count) + " فرآیند</span>" : "";
+          const barStatus = project.statusText || (list[0] && list[0].status) || "";
           const subs = count > 1 ? '<div class="kids"><p class="kids-label">فرآیندهای این سرفصل</p>' + list.map((item, index) => {
             const itemTone = toneClass(item.tone);
             return '<div class="proc-mini ' + itemTone + '"><b class="kid-n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><span class="pill ' + itemTone + '">' + esc(item.status || "") + "</span></div>";
           }).join("") + "</div>" : "";
-          return '<section class="bar-block' + (count > 1 ? " has-kids" : "") + '"><div class="bar"><div class="name"><b><a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '">' + esc(project.name) + "</a></b>" + chip + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</section>";
+          return '<section class="bar-block' + (count > 1 ? " has-kids" : "") + '"><div class="bar"><div class="name"><b><a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '">' + esc(project.name) + "</a></b>" + chip + '</div><div class="track ' + tone + '"><div class="fill ' + tone + '" style="width:' + progress + '%"></div><span class="track-label">' + esc(barStatus) + '</span></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</section>";
         }).join("");
         document.getElementById("chart").innerHTML = "<h2>سرفصل‌ها و فرآیندهای داخل‌شان</h2>" + bars;
-
-        const stuck = state.projects.filter((project) => toneOf(project) === "stuck" || toneOf(project) === "wait");
-        document.getElementById("stuck").innerHTML = "<h2>کجا گیر است</h2>" + (stuck.length ? stuck.map((project) =>
-          '<a class="item" href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><strong>' + esc(project.name) + "</strong> · " + esc(project.statusText || "") + "<p>" + esc(project.remaining || project.managerTag || "") + "</p></a>"
-        ).join("") : '<p class="empty">الان مورد گیرکرده‌ای نیست.</p>');
-
-        const today = (state.dailyReports || []).find((day) => day.date === now.shortDate);
-        const items = today && today.items ? today.items : [];
-        document.getElementById("todayReport").innerHTML = "<h2>گزارش امروز</h2>" + (items.length ? items.map((item) => {
-          const project = (state.projects || []).find((entry) => entry.id === item.projectId);
-          const update = project && (project.updates || []).find((entry) => entry.id === item.updateId || entry.text === item.text);
-          return '<div class="item"><strong>' + esc(item.projectName) + "</strong> · " + esc(item.status || "") + (item.progress != null ? " · " + fa(item.progress) + "٪" : "") + reportBody(item.projectId, update ? update.id : "", item.text) + "</div>";
-        }).join("") : '<p class="empty">برای امروز هنوز گزارشی ثبت نشده.</p>');
 
         const groups = state.groups && state.groups.length ? state.groups : [{ id: "ongoing", title: "پروژه‌ها" }];
         document.getElementById("projects").innerHTML = groups.map((group) => {
@@ -566,6 +559,7 @@
       let editingProcKey = "";
       let editingProjectNote = "";
       function toneForStatus(label, fallbackTone) {
+        if (/لانچ|در حال اجرا/.test(String(label || ""))) return "green";
         const found = STATUS_OPTIONS.find((item) => item.label === label);
         if (found) return found.tone;
         if (["green", "blue", "amber", "violet"].indexOf(fallbackTone) >= 0) return fallbackTone;
@@ -1046,8 +1040,8 @@
           "- updateText بازنویسی رسمی و دقیق همان حرف است. هر واقعیت، عدد، مهلت، نام و نتیجه را نگه دار. چیزی که کاربر نگفته اضافه نکن و وضعیت فهرست پروژه‌ها را کپی نکن. اگر چند نکته گفت همه را در حداکثر سه جمله بیاور. مقدمه گفتاری مثل «من»، «آپدیت بدم» و «در خصوص» را حذف کن.",
           "- اگر حرف فقط درباره یک فرآیند داخل پروژه است، processName نام همان فرآیند از فهرست باشد و processNote همان گزارش کوتاه برای آن فرآیند. وگرنه processName خالی باشد.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
-          "- newStatusText یک برچسب کوتاه از وضعیت واقعی.",
-          "- newStatusTone یکی از green، blue، amber، violet. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
+          "- newStatusText و newStatusTone را فقط وقتی پر کن که کاربر صریحاً وضعیت را عوض کرده، مثل «وضعیتش گیرکرده» یا «لانچ شد». کامنت و توضیح، وضعیت را عوض نمی‌کند؛ در آن صورت هر دو خالی باشند.",
+          "- newStatusTone یکی از green، blue، amber، violet. green یعنی در حال اجرا. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
           "- پروژه جدید را فقط با type=create_project برگردان و هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"گزارش کوتاه از همان حرف\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
@@ -1202,11 +1196,9 @@
           }
           const project = findProject(action);
           const name = project ? project.name : (action.projectName || "پروژه نامشخص");
-          const nextStatus = action.newStatusText || (project ? project.statusText : "");
-          const nextProgress = action.newProgress == null || action.newProgress === "" ? (project ? project.progress : "") : action.newProgress;
-          const was = project ? "وضعیت فعلی: " + project.statusText + " · " + project.progress + "٪" : "";
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
-          return '<article><strong>' + esc(name) + "</strong>" + where + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + '</textarea><p>وضعیت جدید: ' + esc(nextStatus) + " · " + fa(nextProgress) + '٪</p><p class="hint">' + esc(was) + '</p><div class="preview-actions"><button class="mini" type="button" data-focus="' + index + '">ویرایش</button><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          const statusLine = action.newStatusText ? '<p>وضعیت جدید: ' + esc(action.newStatusText) + (action.newProgress != null && action.newProgress !== "" ? " · " + fa(action.newProgress) + "٪" : "") + "</p>" : '<p class="hint">وضعیت فعلی می‌ماند. بعد از بررسی، خودت از فهرست عوضش کن.</p>';
+          return '<article><strong>' + esc(name) + "</strong>" + where + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini" type="button" data-focus="' + index + '">ویرایش</button><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }

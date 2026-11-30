@@ -195,9 +195,20 @@
     }
   }
 
+  function spokenStatus(text) {
+    const clean = norm(text);
+    if (!clean) return "";
+    const commanded = clean.match(/وضعیت(?:ش|شو)?\s*(?:رو|را)?\s*(?:عوض کن(?:\s+به)?|تغییر بده(?:\s+به)?|بکن(?:\s+به)?|کن(?:\s+به)?|بگذار|بذار|شد|بشه|به)\s+([^،.]{2,40})/);
+    if (commanded) return canonicalStatus(commanded[1], "");
+    if (/لانچ شد|لانچ‌شده|لانچ شده/.test(clean) && !/نشده|هنوز/.test(clean)) return "در حال اجرا";
+    const named = clean.match(/وضعیت(?:ش|شو)?\s+(?:رو\s+|را\s+)?(?:به\s+)?(در حال اجرا|در حال انجام|در حال اصلاح فرآیند|در حال تحلیل|تست ذینفعان|گیرکرده|گیر کرده|متوقف|منتظر انتشار|منتظر مدیر|لانچ‌شده|لانچ شده)/);
+    return named ? canonicalStatus(named[1], "") : "";
+  }
+
   function actionFrom(project, text) {
     const clean = norm(text);
     const inferred = infer(clean);
+    const spoken = spokenStatus(clean);
     const processName = mentionedProcess(project, clean);
     return {
       type: "update_project",
@@ -205,12 +216,12 @@
       projectName: project.name,
       updateText: polishReport(clean),
       newProgress: inferred.progress,
-      newStatusText: inferred.statusText,
-      newStatusTone: inferred.tone,
+      newStatusText: spoken || "",
+      newStatusTone: spoken ? toneOfLabel(spoken, inferred.tone) : "",
       appendDone: null,
       newRemaining: inferred.remaining,
-      needsManager: inferred.needsManager,
-      managerTag: inferred.needsManager ? "نیازمند نظر مدیر" : null,
+      needsManager: spoken ? !!inferred.needsManager : false,
+      managerTag: spoken && inferred.needsManager ? "نیازمند نظر مدیر" : "",
       processName: processName || null,
       processNote: processName ? polishReport(clean) : null
     };
@@ -226,7 +237,7 @@
   function canonicalStatus(label, fallback) {
     const text = norm(label);
     if (!text) return fallback || "در حال انجام";
-    if (/لانچ/.test(text)) return "لانچ‌شده";
+    if (/لانچ|در حال اجرا/.test(text)) return "در حال اجرا";
     if (/منتظر\s*مدیر|نظر مدیر/.test(text)) return "منتظر مدیر";
     if (/منتظر انتشار/.test(text)) return "منتظر انتشار";
     if (/گیر|متوقف|بلوکه|معلق/.test(text)) return "گیرکرده";
@@ -239,7 +250,7 @@
 
   function toneOfLabel(label, fallback) {
     const text = norm(label);
-    if (/لانچ/.test(text)) return "green";
+    if (/لانچ|در حال اجرا/.test(text)) return "green";
     if (/مدیر/.test(text)) return "violet";
     if (/گیر|متوقف|تاخیر|تأخیر|بلوکه|معلق/.test(text)) return "amber";
     if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet") return fallback;
@@ -518,13 +529,21 @@
       }
       if (action.processName && !action.processNote) action.processNote = action.updateText;
       ensureReport(action, text);
-      if (!action.newStatusText || !action.newStatusTone) {
-        const inferred = infer(action.updateText || text);
-        if (!action.newStatusText) action.newStatusText = inferred.statusText;
-        if (!action.newStatusTone) action.newStatusTone = inferred.tone;
-        if (action.newProgress == null) action.newProgress = inferred.progress;
-        if (!action.newRemaining) action.newRemaining = inferred.remaining;
+      const inferred = infer(action.updateText || text);
+      const spoken = spokenStatus(text);
+      if (spoken) {
+        action.newStatusText = spoken;
+        action.newStatusTone = toneOfLabel(spoken, "");
+        action.needsManager = /منتظر مدیر|نظر مدیر/.test(spoken);
+        action.managerTag = action.needsManager ? "منتظر مدیر" : "";
+      } else {
+        action.newStatusText = "";
+        action.newStatusTone = "";
+        action.needsManager = false;
+        action.managerTag = "";
       }
+      if (action.newProgress == null) action.newProgress = inferred.progress;
+      if (!action.newRemaining) action.newRemaining = inferred.remaining;
     });
     return { transcript: result.transcript || text, actions, engine: result.engine || "gemini" };
   }
