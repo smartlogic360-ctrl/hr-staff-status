@@ -222,7 +222,62 @@
       });
     }
 
-    return { transcript: text, actions, engine: "local" };
+    return { transcript: text, actions: limitToSpoken(actions, text, list), engine: "local" };
+  }
+
+  function focusProjectId(text, projects) {
+    const clean = norm(text);
+    const marked = clean.match(/(?:صرف|فقط|تنها)\s+(?:در خصوص\s+|راجع به\s+|درباره\s+)?(?:پروژه\s+)?([^،.]{2,50})/);
+    const about = clean.match(/(?:در خصوص|راجع به|درباره)\s+(?:پروژه\s+)?([^،.]{2,50})/);
+    const phrase = ((marked || about || [])[1] || "").trim();
+    if (!phrase) return "";
+    let best = null;
+    (projects || []).forEach((project) => {
+      aliasesFor(project).forEach((alias) => {
+        if (phrase.indexOf(alias) >= 0 && (!best || alias.length > best.len)) best = { id: project.id, len: alias.length };
+      });
+    });
+    return best ? best.id : "";
+  }
+
+  function spokenProjectIds(text, projects) {
+    const focus = focusProjectId(text, projects);
+    if (focus) return [focus];
+    const ids = [];
+    findHits(text, projects).forEach((hit) => {
+      if (ids.indexOf(hit.project.id) < 0) ids.push(hit.project.id);
+    });
+    if (ids.length <= 1) return ids;
+    if (ids.length >= 4) {
+      const explicit = [];
+      (projects || []).forEach((project) => {
+        aliasesFor(project).forEach((alias) => {
+          if (alias.length < 4) return;
+          const at = norm(text).indexOf("پروژه " + alias);
+          if (at >= 0) explicit.push({ id: project.id, len: alias.length });
+        });
+      });
+      const unique = [];
+      explicit.sort((a, b) => b.len - a.len).forEach((item) => {
+        if (unique.indexOf(item.id) < 0) unique.push(item.id);
+      });
+      if (unique.length === 1) return unique;
+    }
+    const scored = ids.map((id) => {
+      const project = (projects || []).find((item) => item.id === id);
+      const best = aliasesFor(project).reduce((max, alias) => (norm(text).indexOf(alias) >= 0 ? Math.max(max, alias.length) : max), 0);
+      return { id: id, best: best };
+    }).sort((a, b) => b.best - a.best);
+    if (scored[0].best >= scored[1].best + 4 && scored[0].best >= 6) return [scored[0].id];
+    return ids;
+  }
+
+  function limitToSpoken(actions, text, projects) {
+    const list = Array.isArray(actions) ? actions : [];
+    const ids = spokenProjectIds(text, projects);
+    const updates = list.filter((action) => action.type === "update_project");
+    if (!ids.length) return updates.length > 1 ? list.filter((action) => action.type !== "update_project") : list;
+    return list.filter((action) => action.type !== "update_project" || ids.indexOf(action.projectId) >= 0);
   }
 
   function repairResult(result, originalText, projects) {
@@ -254,6 +309,7 @@
     const localUpdates = (local.actions || []).filter((action) => action.type === "update_project");
     if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) {
       local.actions.forEach((action) => ensureReport(action, text));
+      local.actions = limitToSpoken(local.actions, text, projects);
       return local;
     }
     const repaired = repairResult(geminiResult, text, projects);
@@ -261,6 +317,7 @@
       const gemUpdates = repaired.actions.filter((action) => action.type === "update_project");
       if (gemUpdates.length !== 1 || gemUpdates[0].projectId !== localUpdates[0].projectId) {
         local.actions.forEach((action) => ensureReport(action, text));
+        local.actions = limitToSpoken(local.actions, text, projects);
         return local;
       }
       if (!gemUpdates[0].newStatusText) gemUpdates[0].newStatusText = localUpdates[0].newStatusText;
@@ -275,6 +332,7 @@
     } else {
       repaired.actions.forEach((action) => ensureReport(action, text));
     }
+    repaired.actions = limitToSpoken(repaired.actions, text, projects);
     return repaired;
   }
 

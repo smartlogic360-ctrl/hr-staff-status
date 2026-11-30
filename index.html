@@ -48,6 +48,7 @@
     .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
     h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
     .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+    .sub:empty { display: none; }
     .who { text-align: left; }
     .credit { margin: 0; font-weight: 600; }
     .today { margin: 4px 0 10px; color: var(--muted); font-size: 13px; }
@@ -142,6 +143,16 @@
     .proc-mini.wait { border-right-color: var(--wait); }
     .proc-mini strong { font-size: 13px; font-weight: 700; }
     .note { margin: 10px 0 0; padding: 10px 12px; background: #f7f6f3; border-radius: 12px; font-size: 14px; }
+    .note-actions, .preview-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+    .mini {
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      border-radius: 999px; padding: 3px 10px; font-size: 12px;
+    }
+    .mini.danger { color: #9f1239; border-color: #fecdd3; background: #fff1f2; }
+    .note textarea, .preview textarea.report-edit {
+      width: 100%; min-height: 72px; margin-top: 8px; border: 1px solid var(--line);
+      border-radius: 10px; padding: 8px 10px; background: #fff; resize: vertical;
+    }
     details { margin-top: 8px; color: var(--muted); font-size: 13px; }
     summary { cursor: pointer; }
     .mask {
@@ -149,7 +160,16 @@
       display: none; align-items: center; justify-content: center; padding: 20px;
     }
     .mask.open { display: flex; }
-    .dialog { width: min(560px, 100%); background: #fff; border-radius: 18px; padding: 18px; border: 1px solid var(--line); }
+    .dialog {
+      width: min(640px, 100%); max-height: min(92vh, 860px); background: #fff;
+      border-radius: 18px; border: 1px solid var(--line);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .dialog-scroll { overflow: auto; padding: 18px; min-height: 0; }
+    .dialog-foot {
+      flex: none; display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 12px 18px 16px; border-top: 1px solid var(--line); background: #fff;
+    }
     .dialog h2 { margin: 0 0 6px; font-size: 18px; }
     .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
     textarea, input[type="password"] {
@@ -221,27 +241,29 @@
 
   <div class="mask admin-only" id="mask">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
-      <h2 id="voiceTitle">ثبت وضعیت با ویس</h2>
-      <p class="hint">اول ضبط کن. پردازش، متن ویس را به یک گزارش یکی دوخطی ویرایش می‌کند و روی همان پروژه یا فرآیند می‌گذارد. قبل از انتشار، پیش‌نمایش را می‌بینی.</p>
-      <p class="hint" id="recStatus">آماده ضبط</p>
-      <audio id="recAudio" hidden controls></audio>
-      <div class="row">
-        <button class="btn" id="micBtn" type="button">شروع ضبط</button>
-        <button class="btn" id="stopBtn" type="button" hidden>توقف</button>
-        <button class="btn primary" id="readBtn" type="button" disabled>پردازش</button>
+      <div class="dialog-scroll">
+        <h2 id="voiceTitle">ثبت وضعیت با ویس</h2>
+        <p class="hint">اول ضبط کن. پردازش فقط همان پروژه‌ای را که درباره‌اش حرف زدی به‌روز می‌کند و متن را به یک گزارش کوتاه تبدیل می‌کند. مورد اضافی را حذف کن یا متنش را همین‌جا اصلاح کن.</p>
+        <p class="hint" id="recStatus">آماده ضبط</p>
+        <audio id="recAudio" hidden controls></audio>
+        <div class="row">
+          <button class="btn" id="micBtn" type="button">شروع ضبط</button>
+          <button class="btn" id="stopBtn" type="button" hidden>توقف</button>
+          <button class="btn primary" id="readBtn" type="button" disabled>پردازش</button>
+        </div>
+        <div class="preview" id="preview"></div>
+        <details class="settings">
+          <summary>کلیدها، فقط روی همین مرورگر</summary>
+          <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
+          <textarea id="voiceText" placeholder="اگر میکروفون نبود، اینجا بنویس." style="margin-bottom:8px"></textarea>
+          <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
+          <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
+        </details>
       </div>
-      <div class="preview" id="preview"></div>
-      <div class="row" id="confirmRow" hidden>
+      <div class="dialog-foot" id="confirmRow" hidden>
         <button class="btn primary" id="confirmBtn" type="button">ثبت و انتشار</button>
         <button class="btn" id="cancelBtn" type="button">انصراف</button>
       </div>
-      <details class="settings">
-        <summary>کلیدها، فقط روی همین مرورگر</summary>
-        <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
-        <textarea id="voiceText" placeholder="اگر میکروفون نبود، اینجا بنویس." style="margin-bottom:8px"></textarea>
-        <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
-        <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
-      </details>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
@@ -419,8 +441,8 @@
         const now = getNowJalali();
         const workload = countUnits();
         document.getElementById("scope").textContent = meta.scope || "";
-        document.getElementById("subtitle").textContent = fa(state.projects.length) + " سرفصل، " + fa(workload.processes) + " فرآیند مستقل. هر فرآیند جدا تحلیل شده و زمانش به اندازه یک پروژه بوده.";
-        document.getElementById("credit").textContent = (meta.presenterName || "") + "  ·  برای " + (meta.managerName || "مدیر");
+        document.getElementById("subtitle").textContent = "";
+        document.getElementById("credit").textContent = meta.presenterName || "";
         document.getElementById("today").textContent = now.longDate;
         document.getElementById("managerLink").href = PUBLIC_STATUS_URL;
 
@@ -455,9 +477,11 @@
 
         const today = (state.dailyReports || []).find((day) => day.date === now.shortDate);
         const items = today && today.items ? today.items : [];
-        document.getElementById("todayReport").innerHTML = "<h2>گزارش امروز</h2>" + (items.length ? items.map((item) =>
-          '<div class="item"><strong>' + esc(item.projectName) + "</strong> · " + esc(item.status || "") + (item.progress != null ? " · " + fa(item.progress) + "٪" : "") + "<p>" + esc(item.text) + "</p></div>"
-        ).join("") : '<p class="empty">برای امروز هنوز گزارشی ثبت نشده.</p>');
+        document.getElementById("todayReport").innerHTML = "<h2>گزارش امروز</h2>" + (items.length ? items.map((item) => {
+          const project = (state.projects || []).find((entry) => entry.id === item.projectId);
+          const update = project && (project.updates || []).find((entry) => entry.id === item.updateId || entry.text === item.text);
+          return '<div class="item"><strong>' + esc(item.projectName) + "</strong> · " + esc(item.status || "") + (item.progress != null ? " · " + fa(item.progress) + "٪" : "") + reportBody(item.projectId, update ? update.id : "", item.text) + "</div>";
+        }).join("") : '<p class="empty">برای امروز هنوز گزارشی ثبت نشده.</p>');
 
         const groups = state.groups && state.groups.length ? state.groups : [{ id: "ongoing", title: "پروژه‌ها" }];
         document.getElementById("projects").innerHTML = groups.map((group) => {
@@ -472,7 +496,7 @@
         const latest = (project.updates || [])[0];
         const count = processCount(project);
         const link = project.linkUrl ? '<p class="platform"><a href="' + esc(project.linkUrl) + '" target="_blank" rel="noopener">' + esc(project.linkLabel || project.linkUrl) + "</a></p>" : "";
-        const note = latest ? '<p class="note">' + esc(latest.text) + "</p>" : "";
+        const note = latest ? '<div class="note">' + reportBody(project.id, latest.id, latest.text) + "</div>" : "";
         const block = project.remaining ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
         const done = project.done ? "<details><summary>آنچه انجام شده</summary><p>" + esc(project.done) + "</p></details>" : "";
         const single = count < 2 ? '<p class="platform">یک فرآیند مستقل</p>' : "";
@@ -488,7 +512,18 @@
           return current === needle || current.indexOf(needle) >= 0 || needle.indexOf(current) >= 0;
         }) || null;
       }
-      function addDaily(project, text) {
+      let editingReportId = "";
+      function reportActions(projectId, updateId) {
+        if (!isAdminView || !updateId) return "";
+        return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">ویرایش</button><button class="mini danger" type="button" data-delete-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">حذف</button></div>';
+      }
+      function reportBody(projectId, updateId, text) {
+        if (isAdminView && updateId && editingReportId === updateId) {
+          return '<textarea class="report-live">' + esc(text) + '</textarea><div class="note-actions admin-only"><button class="mini" type="button" data-save-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">ذخیره</button><button class="mini" type="button" data-cancel-edit>انصراف</button></div>';
+        }
+        return "<p>" + esc(text) + "</p>" + reportActions(projectId, updateId);
+      }
+      function addDaily(project, text, updateId) {
         const now = getNowJalali();
         state.dailyReports = state.dailyReports || [];
         let day = state.dailyReports.find((item) => item.date === now.shortDate);
@@ -500,6 +535,7 @@
           projectId: project.id,
           projectName: project.name,
           text: text,
+          updateId: updateId || "",
           status: project.statusText,
           progress: project.progress,
           tone: toneOf(project)
@@ -536,13 +572,23 @@
         }
         const project = findProject(action);
         if (!project) return false;
+        const previousStatusText = project.statusText;
+        const previousStatusTone = project.statusTone;
+        const previousNeedsManager = !!project.needsManager;
+        const previousManagerTag = project.managerTag || "";
+        const processItem = matchProcess(project, action.processName);
+        const previousProcess = processItem ? {
+          name: processItem.name,
+          status: processItem.status || "",
+          tone: processItem.tone || "",
+          note: processItem.note || ""
+        } : null;
         if (action.newProgress != null && action.newProgress !== "" && !Number.isNaN(Number(action.newProgress))) {
           project.progress = Math.max(0, Math.min(100, Math.round(Number(action.newProgress))));
         }
         if (action.newStatusText) project.statusText = action.newStatusText;
         if (["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0) project.statusTone = action.newStatusTone;
         if (action.newRemaining && action.newRemaining !== action.updateText) project.remaining = action.newRemaining;
-        const processItem = matchProcess(project, action.processName);
         if (processItem) {
           if (action.processNote || action.updateText) processItem.note = action.processNote || action.updateText;
           if (action.newStatusText) processItem.status = action.newStatusText;
@@ -555,14 +601,20 @@
           project.managerTag = action.managerTag || "نیازمند نظر مدیر";
         }
         project.updates = project.updates || [];
+        const updateId = "u_" + Date.now();
         project.updates.unshift({
-          id: "u_" + Date.now(),
+          id: updateId,
           date: now.shortDate,
           time: now.dateTime,
           source: "voice",
           text: action.updateText,
           progress: project.progress,
-          statusText: project.statusText
+          statusText: project.statusText,
+          previousStatusText: previousStatusText,
+          previousStatusTone: previousStatusTone,
+          previousNeedsManager: previousNeedsManager,
+          previousManagerTag: previousManagerTag,
+          previousProcess: previousProcess
         });
         state.activityLog = state.activityLog || [];
         state.activityLog.unshift({
@@ -574,7 +626,7 @@
           summary: action.updateText
         });
         state.meta.date = now.longDate;
-        addDaily(project, action.updateText);
+        addDaily(project, action.updateText, updateId);
         return true;
       }
 
@@ -807,6 +859,7 @@
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
           "- پروژه جدید فقط اگر صریحاً گفت یک پروژه جدید اضافه کن.",
+          "- فقط پروژه‌ای را برگردان که کاربر صریحاً درباره‌اش حرف زده. اگر یک پروژه گفته شد فقط یک action بده و وضعیت بقیه پروژه‌ها را از فهرست کپی نکن.",
           "- اگر پروژه مشخص نیست actions خالی باشد.",
           "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
           sourceLine
@@ -944,9 +997,9 @@
           document.getElementById("confirmRow").hidden = true;
           return;
         }
-        box.innerHTML = heard + preview.map((action) => {
+        box.innerHTML = heard + preview.map((action, index) => {
           if (action.type === "create_project") {
-            return "<article><strong>پروژه جدید: " + esc(action.name) + "</strong><p>" + esc(action.statusText || "تازه‌تعریف‌شده") + "</p></article>";
+            return '<article><div class="preview-top"><strong>پروژه جدید: ' + esc(action.name) + '</strong></div><p>' + esc(action.statusText || "تازه‌تعریف‌شده") + '</p><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
           const name = project ? project.name : (action.projectName || "پروژه نامشخص");
@@ -954,11 +1007,18 @@
           const nextProgress = action.newProgress == null || action.newProgress === "" ? (project ? project.progress : "") : action.newProgress;
           const was = project ? "وضعیت فعلی: " + project.statusText + " · " + project.progress + "٪" : "";
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
-          return "<article><strong>" + esc(name) + "</strong>" + where + "<p>گزارش: " + esc(action.processNote || action.updateText || "") + "</p><p>وضعیت جدید: " + esc(nextStatus) + " · " + fa(nextProgress) + "٪</p><p class=\"hint\">" + esc(was) + "</p></article>";
+          return '<article><strong>' + esc(name) + "</strong>" + where + '<textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + '</textarea><p>وضعیت جدید: ' + esc(nextStatus) + " · " + fa(nextProgress) + '٪</p><p class="hint">' + esc(was) + '</p><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
       async function confirmVoice() {
+        document.querySelectorAll("#preview textarea[data-report]").forEach((field) => {
+          const index = Number(field.getAttribute("data-report"));
+          if (!preview[index]) return;
+          preview[index].updateText = field.value.trim();
+          if (preview[index].processName) preview[index].processNote = preview[index].updateText;
+        });
+        preview = preview.filter((action) => action.type === "create_project" || (action.updateText || "").trim());
         let applied = 0;
         preview.forEach((action) => { if (applyAction(action)) applied += 1; });
         if (!applied) { showToast("چیزی برای ثبت پیدا نشد."); return; }
@@ -966,6 +1026,72 @@
         render();
         closeVoice();
         document.getElementById("voiceText").value = "";
+        await publishToSite();
+      }
+      function findUpdate(projectId, updateId) {
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        const update = project && (project.updates || []).find((item) => item.id === updateId);
+        return { project: project, update: update };
+      }
+      async function deleteReport(projectId, updateId) {
+        const found = findUpdate(projectId, updateId);
+        if (!found.project || !found.update) return;
+        const removed = found.update;
+        const index = found.project.updates.indexOf(removed);
+        found.project.updates.splice(index, 1);
+        if (index === 0 && removed.previousStatusText) {
+          found.project.statusText = removed.previousStatusText;
+          if (removed.previousStatusTone) found.project.statusTone = removed.previousStatusTone;
+          found.project.needsManager = !!removed.previousNeedsManager;
+          found.project.managerTag = removed.previousManagerTag || "";
+        }
+        if (removed.previousProcess) {
+          const item = matchProcess(found.project, removed.previousProcess.name);
+          if (item) {
+            item.status = removed.previousProcess.status;
+            item.tone = removed.previousProcess.tone;
+            if (removed.previousProcess.note) item.note = removed.previousProcess.note;
+            else delete item.note;
+          }
+        } else {
+          [].concat(found.project.processes || [], found.project.targetProcess ? [found.project.targetProcess] : []).forEach((item) => {
+            if (item.note === removed.text) delete item.note;
+          });
+        }
+        (state.dailyReports || []).forEach((day) => {
+          const at = (day.items || []).findIndex((item) => item.updateId === updateId || (item.projectId === projectId && item.text === removed.text));
+          if (at >= 0) day.items.splice(at, 1);
+        });
+        const logAt = (state.activityLog || []).findIndex((entry) => entry.projectName === found.project.name && entry.summary === removed.text);
+        if (logAt >= 0) state.activityLog.splice(logAt, 1);
+        if (editingReportId === updateId) editingReportId = "";
+        saveDraft();
+        render();
+        showToast("گزارش حذف شد.");
+        await publishToSite();
+      }
+      async function saveReportEdit(projectId, updateId) {
+        const field = document.querySelector("textarea.report-live");
+        const trimmed = field ? field.value.trim() : "";
+        if (!trimmed) { showToast("متن گزارش خالی است."); return; }
+        const found = findUpdate(projectId, updateId);
+        if (!found.project || !found.update) return;
+        const old = found.update.text;
+        found.update.text = trimmed;
+        (state.dailyReports || []).forEach((day) => {
+          (day.items || []).forEach((item) => {
+            if (item.updateId === updateId || (item.projectId === projectId && item.text === old)) item.text = trimmed;
+          });
+        });
+        const log = (state.activityLog || []).find((entry) => entry.projectName === found.project.name && entry.summary === old);
+        if (log) log.summary = trimmed;
+        [].concat(found.project.processes || [], found.project.targetProcess ? [found.project.targetProcess] : []).forEach((item) => {
+          if (item.note === old) item.note = trimmed;
+        });
+        editingReportId = "";
+        saveDraft();
+        render();
+        showToast("گزارش ویرایش شد.");
         await publishToSite();
       }
 
@@ -979,6 +1105,37 @@
       document.getElementById("readBtn").addEventListener("click", () => readVoice());
       document.getElementById("confirmBtn").addEventListener("click", () => confirmVoice());
       document.getElementById("cancelBtn").addEventListener("click", closeVoice);
+      document.getElementById("preview").addEventListener("input", (event) => {
+        const index = Number(event.target.getAttribute("data-report"));
+        if (!preview[index]) return;
+        preview[index].updateText = event.target.value;
+        if (preview[index].processName) preview[index].processNote = event.target.value;
+      });
+      document.getElementById("preview").addEventListener("click", (event) => {
+        const drop = event.target.closest("[data-drop]");
+        if (!drop) return;
+        preview.splice(Number(drop.getAttribute("data-drop")), 1);
+        paintPreview("");
+      });
+      document.addEventListener("click", (event) => {
+        const edit = event.target.closest("[data-edit-report]");
+        const save = event.target.closest("[data-save-report]");
+        const remove = event.target.closest("[data-delete-report]");
+        if (event.target.closest("[data-cancel-edit]")) {
+          editingReportId = "";
+          render();
+          return;
+        }
+        if (edit) {
+          editingReportId = edit.getAttribute("data-update");
+          render();
+          const field = document.querySelector("textarea.report-live");
+          if (field) field.focus();
+          return;
+        }
+        if (save) saveReportEdit(save.getAttribute("data-save-report"), save.getAttribute("data-update"));
+        if (remove) deleteReport(remove.getAttribute("data-delete-report"), remove.getAttribute("data-update"));
+      });
       document.getElementById("mask").addEventListener("click", (event) => { if (event.target.id === "mask") closeVoice(); });
       document.addEventListener("keydown", (event) => {
         if (event.key === "Escape") closeVoice();
