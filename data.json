@@ -3,7 +3,7 @@
   "shareMode": false,
   "meta": {
     "title": "داشبورد وضعیت و برنامه‌ریزی پروژه‌ها — ماژول HR & Staff",
-    "subtitle": "نمای شفاف از ۱۲ فرآیند و سامانه مستقل (در قالب ۷ سرفصل پروژه‌ای)، روند پیشرفت، لاگ تغییرات و محورهای همسویی.",
+    "subtitle": "وضعیت واقعی پروژه‌ها، گیرها و کار امروز.",
     "department": "دپارتمان تکنولوژی • مهندسی محصول",
     "presenterName": "آرمین شریفیان",
     "presenterRole": "مهندس محصول",
@@ -18,14 +18,6 @@
     "reviewDate": ""
   },
   "activityLog": [
-    {
-      "id": "log_1796028717338_37",
-      "date": "۱۴۰۵/۰۹/۰۹ - ۱۲:۲۱",
-      "source": "voice",
-      "actionType": "update_project",
-      "projectName": "اتوماسیون اداری (دبیرخانه)",
-      "summary": "پروژه دبیرخانه (پیشرفت: ۹۵٪)"
-    },
     {
       "id": "log_init",
       "date": "۱۴۰۵/۰۹/۰۹",
@@ -156,16 +148,8 @@
       "needsManager": false,
       "managerTag": "",
       "managerComment": "",
-      "lastUpdatedVersion": "۱.۰",
-      "updates": [
-        {
-          "id": "u_1796028717338_0",
-          "date": "۱۴۰۵/۰۹/۰۹",
-          "source": "voice",
-          "text": "پروژه دبیرخانه",
-          "progress": 95
-        }
-      ]
+      "lastUpdatedVersion": "",
+      "updates": []
     },
     {
       "id": "p4",
