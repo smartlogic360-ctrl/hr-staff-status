@@ -66,7 +66,7 @@
     .btn:hover { border-color: #cfcabe; }
     .btn.primary:hover { background: #333; }
     .url { direction: ltr; font-size: 12px; color: var(--muted); }
-    .signals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .signals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; align-items: stretch; }
     .signal, .panel, .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -74,9 +74,17 @@
       box-shadow: 0 1px 2px rgba(31, 30, 28, .04);
     }
     [hidden] { display: none !important; }
-    .signal { padding: 14px 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .signal { padding: 14px 16px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 132px; }
+    .signal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
     .signal b { font-size: 22px; line-height: 1; font-weight: 700; }
     .signal span { color: var(--muted); font-size: 13px; }
+    .signal-links { display: flex; flex-direction: column; gap: 2px; min-height: 56px; max-height: 132px; overflow: auto; }
+    .signal-links a, a.item { color: inherit; text-decoration: none; }
+    .signal-links a { border-radius: 8px; padding: 2px 6px; font-size: 12px; }
+    .signal-links a:hover, a.item:hover { background: #f3f2ee; }
+    .signal-empty { margin: 0; color: var(--muted); font-size: 12px; }
+    a.item { display: block; border-radius: 10px; padding: 10px 8px; border-top: 0; border-bottom: 1px solid var(--line); }
+    a.item:last-child { border-bottom: 0; }
     .signal i { display: inline-block; width: 8px; height: 8px; border-radius: 99px; margin-left: 6px; }
     .ok i, .fill.ok { background: var(--ok); }
     .flow i, .fill.flow { background: var(--flow); }
@@ -88,15 +96,16 @@
     .panel { padding: 16px 18px 14px; }
     .panel h2, .group-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
     .group-title { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-    .bar-block { margin: 0; padding: 11px 2px; border-bottom: 1px solid #ece8e1; }
-    .bar-block:last-child { border-bottom: 0; }
-    .bar-block.has-kids {
-      margin: 0 0 12px;
+    .bar-block, .bar-block.has-kids {
+      margin: 0 0 8px;
       padding: 12px;
       border: 1px solid var(--line);
       border-radius: 14px;
       background: #fff;
     }
+    .bar-block:last-child { margin-bottom: 0; }
+    .bar .name a { color: inherit; text-decoration: none; }
+    .bar .name a:hover { text-decoration: underline; }
     .bar { display: grid; grid-template-columns: minmax(170px, 1fr) 1.3fr 42px; gap: 10px; align-items: center; margin: 0; }
     .bar .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 13px; }
     .bar .name b { font-weight: 700; }
@@ -113,8 +122,9 @@
     .empty { color: var(--muted); font-size: 14px; margin: 8px 0 16px; }
     .projects { margin-top: 22px; }
     .group { margin-top: 18px; }
-    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .card { padding: 16px; }
+    .cards { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: stretch; }
+    .card { width: 100%; padding: 16px; scroll-margin-top: 16px; }
+    .card.flash { box-shadow: 0 0 0 2px #1d5cbf; }
     .card-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
     .card h3 { margin: 0; font-size: 16px; font-weight: 650; }
     .platform { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
@@ -125,8 +135,16 @@
     .pill.wait { background: var(--wait-bg); color: var(--wait); }
     .card .track { margin: 12px 0 6px; }
     .block { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
-    .card.wide { grid-column: 1 / -1; }
     .effort { margin: 10px 0 0; font-size: 13px; font-weight: 600; }
+    .proc-body { min-width: 0; flex: 1; }
+    .proc-head { display: flex; align-items: center; gap: 8px; }
+    .proc-head strong { flex: 1; min-width: 0; }
+    .status-select {
+      max-width: 230px; border: 1px solid var(--line); border-radius: 999px;
+      background: #fff; color: var(--ink); padding: 4px 10px; font-size: 12px;
+    }
+    .muted-note { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    html:not(.share) .view-only { display: none !important; }
     .procs { list-style: none; margin: 8px 0 0; padding: 8px; display: grid; gap: 6px; background: #f3f2ee; border-radius: 12px; }
     .proc { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #ece8e1; border-right: 3px solid var(--flow); border-radius: 10px; padding: 10px 12px; }
     .proc.ok { border-right-color: var(--ok); }
@@ -197,6 +215,8 @@
       header, .who { text-align: right; }
       header, .signals, .split, .cards { display: grid; grid-template-columns: 1fr; }
       .actions { justify-content: flex-start; }
+      .card-top { flex-direction: column; align-items: stretch; }
+      .status-select { max-width: 100%; }
       .bar, .proc-mini { grid-template-columns: 1fr; gap: 4px; }
       .bar .name { align-items: flex-start; }
     }
@@ -268,7 +288,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261130"></script>
+  <script src="interpret.js?v=20261130b"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -281,11 +301,21 @@
         || new URLSearchParams(location.search).get("admin") === "1"
         || (!onGithubPages && (location.pathname === "/" || location.pathname === "/index.html"));
 
+      const STATUS_OPTIONS = [
+        { label: "لانچ‌شده", tone: "green" },
+        { label: "در حال انجام", tone: "blue" },
+        { label: "در حال اصلاح فرآیند", tone: "blue" },
+        { label: "در حال تحلیل", tone: "blue" },
+        { label: "تست ذینفعان", tone: "blue" },
+        { label: "گیرکرده", tone: "amber" },
+        { label: "منتظر انتشار", tone: "amber" },
+        { label: "منتظر مدیر", tone: "violet" }
+      ];
       const SIGNALS = [
-        { id: "ok", label: "فرآیند روان" },
-        { id: "flow", label: "فرآیند در جریان" },
-        { id: "stuck", label: "فرآیند گیرکرده" },
-        { id: "wait", label: "فرآیند منتظر مدیر" }
+        { id: "ok", label: "لانچ‌شده" },
+        { id: "flow", label: "در حال انجام" },
+        { id: "stuck", label: "گیرکرده" },
+        { id: "wait", label: "منتظر مدیر" }
       ];
       const GROUP_LABEL = { ongoing: "جاری", "new": "جدید", cursor: "هوشمندسازی" };
 
@@ -419,22 +449,30 @@
         });
         return { counts, processes };
       }
-      function renderProcess(project, item, index) {
+      function renderProcess(project, item, index, slot) {
         const tone = toneClass(item.tone);
-        const matched = item.note && (project.updates || []).find((entry) => entry.text === item.note);
-        const report = item.note ? reportBody(project.id, matched ? matched.id : "", item.note) : "";
-        return '<li class="proc ' + tone + '"><div><b class="n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><p>' + esc(item.scope || "") + "</p>" + report + '</div><span class="pill ' + tone + '">' + esc(item.status || "") + "</span></li>";
+        const key = project.id + ":" + slot;
+        let noteHtml;
+        if (isAdminView && editingProcKey === key) {
+          noteHtml = '<textarea class="report-live" data-proc-field="' + esc(key) + '">' + esc(item.note || "") + '</textarea><div class="note-actions admin-only"><button class="mini" type="button" data-save-proc="' + esc(project.id) + '" data-slot="' + esc(slot) + '">ذخیره</button><button class="mini" type="button" data-cancel-proc>انصراف</button></div>';
+        } else {
+          const text = item.note ? "<p>" + esc(item.note) + "</p>" : (isAdminView ? '<p class="muted-note">گزارشی روی این فرآیند نیست. ویرایش را بزن و متن را اینجا بگذار.</p>' : "");
+          const remove = item.note ? '<button class="mini danger admin-only" type="button" data-delete-proc="' + esc(project.id) + '" data-slot="' + esc(slot) + '">حذف</button>' : "";
+          noteHtml = text + (isAdminView ? '<div class="note-actions"><button class="mini admin-only" type="button" data-edit-proc="' + esc(project.id) + '" data-slot="' + esc(slot) + '">ویرایش</button>' + remove + "</div>" : "");
+        }
+        const status = '<select class="status-select admin-only" data-proc-status="' + esc(project.id) + '" data-slot="' + esc(slot) + '">' + statusOptions(item.status) + '</select><span class="pill view-only ' + tone + '">' + esc(item.status || "") + "</span>";
+        return '<li class="proc ' + tone + '"><div class="proc-body"><div class="proc-head"><b class="n">' + fa(index + 1) + "</b><strong>" + esc(item.name) + "</strong>" + status + "</div><p>" + esc(item.scope || "") + "</p>" + noteHtml + "</div></li>";
       }
       function renderProcessList(project) {
         const sources = project.processes || [];
         const target = project.targetProcess;
         const count = sources.length + (target ? 1 : 0);
-        if (count < 2) return "";
+        if (!count) return "";
         let html = '<p class="effort">' + fa(count) + " فرآیند مستقل. هر کدام جدا تحلیل شده و زمانی به‌اندازه یک پروژه برده؛ به هم وابسته‌اند، ولی کار جداگانه‌اند.</p>";
-        html += "<ol class=\"procs\">" + sources.map((item, index) => renderProcess(project, item, index)).join("") + "</ol>";
+        html += '<ol class="procs">' + sources.map((item, index) => renderProcess(project, item, index, String(index))).join("") + "</ol>";
         if (target) {
           if (project.flowConnectorLabel) html += '<p class="join">' + esc(project.flowConnectorLabel) + "</p>";
-          html += "<ol class=\"procs\">" + renderProcess(project, target, sources.length) + "</ol>";
+          html += '<ol class="procs">' + renderProcess(project, target, sources.length, "target") + "</ol>";
         }
         return html;
       }
@@ -455,7 +493,7 @@
           return width ? '<span class="' + item.id + '" style="width:' + width + '%"></span>' : "";
         }).join("");
         document.getElementById("signals").innerHTML = SIGNALS.map((item) =>
-          '<article class="signal ' + item.id + '"><b>' + fa(counts[item.id]) + '</b><span><i></i>' + item.label + "</span></article>"
+          '<article class="signal ' + item.id + '"><div class="signal-top"><b>' + fa(counts[item.id]) + '</b><span><i></i>' + item.label + "</span></div>" + signalLinks(item.id) + "</article>"
         ).join("");
 
         const bars = state.projects.map((project) => {
@@ -468,13 +506,13 @@
             const itemTone = toneClass(item.tone);
             return '<div class="proc-mini ' + itemTone + '"><b class="kid-n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><span class="pill ' + itemTone + '">' + esc(item.status || "") + "</span></div>";
           }).join("") + "</div>" : "";
-          return '<section class="bar-block' + (count > 1 ? " has-kids" : "") + '"><div class="bar"><div class="name"><b>' + esc(project.name) + "</b>" + chip + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</section>";
+          return '<section class="bar-block' + (count > 1 ? " has-kids" : "") + '"><div class="bar"><div class="name"><b><a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '">' + esc(project.name) + "</a></b>" + chip + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</section>";
         }).join("");
         document.getElementById("chart").innerHTML = "<h2>سرفصل‌ها و فرآیندهای داخل‌شان</h2>" + bars;
 
         const stuck = state.projects.filter((project) => toneOf(project) === "stuck" || toneOf(project) === "wait");
         document.getElementById("stuck").innerHTML = "<h2>کجا گیر است</h2>" + (stuck.length ? stuck.map((project) =>
-          '<div class="item"><strong>' + esc(project.name) + "</strong> · " + esc(project.statusText || "") + "<p>" + esc(project.remaining || project.managerTag || "") + "</p></div>"
+          '<a class="item" href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><strong>' + esc(project.name) + "</strong> · " + esc(project.statusText || "") + "<p>" + esc(project.remaining || project.managerTag || "") + "</p></a>"
         ).join("") : '<p class="empty">الان مورد گیرکرده‌ای نیست.</p>');
 
         const today = (state.dailyReports || []).find((day) => day.date === now.shortDate);
@@ -498,11 +536,17 @@
         const latest = (project.updates || [])[0];
         const count = processCount(project);
         const link = project.linkUrl ? '<p class="platform"><a href="' + esc(project.linkUrl) + '" target="_blank" rel="noopener">' + esc(project.linkLabel || project.linkUrl) + "</a></p>" : "";
-        const note = latest ? '<div class="note"><p class="hint">آخرین گزارش</p>' + reportBody(project.id, latest.id, latest.text) + "</div>" : "";
+        const status = '<select class="status-select admin-only" data-project-status="' + esc(project.id) + '">' + statusOptions(project.statusText) + '</select><span class="pill view-only ' + tone + '">' + esc(project.statusText || "") + "</span>";
+        const note = latest
+          ? '<div class="note"><p class="hint">آخرین گزارش</p>' + reportBody(project.id, latest.id, latest.text) + "</div>"
+          : (isAdminView && count < 2 ? '<div class="note"><p class="muted-note">گزارشی روی این پروژه نیست. ویرایش را بزن و متن را اینجا بگذار.</p><div class="note-actions admin-only"><button class="mini" type="button" data-edit-project-note="' + esc(project.id) + '">ویرایش</button></div></div>' : "");
+        const fresh = isAdminView && editingProjectNote === project.id
+          ? '<div class="note"><textarea class="report-live" data-project-note="' + esc(project.id) + '"></textarea><div class="note-actions admin-only"><button class="mini" type="button" data-save-project-note="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project-note>انصراف</button></div></div>'
+          : note;
         const block = project.remaining ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
         const done = project.done ? "<details><summary>آنچه انجام شده</summary><p>" + esc(project.done) + "</p></details>" : "";
         const single = count < 2 ? '<p class="platform">یک فرآیند مستقل</p>' : "";
-        return '<article class="card' + (count > 1 ? " wide" : "") + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + '</div><span class="pill ' + tone + '">' + esc(project.statusText || "") + '</span></div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + note + block + link + done + "</article>";
+        return '<article class="card" id="project-' + esc(project.id) + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + "</div>" + status + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + fresh + block + link + done + "</article>";
       }
 
       function matchProcess(project, name) {
@@ -515,6 +559,112 @@
         }) || null;
       }
       let editingReportId = "";
+      let editingProcKey = "";
+      let editingProjectNote = "";
+      function toneForStatus(label, fallbackTone) {
+        const found = STATUS_OPTIONS.find((item) => item.label === label);
+        if (found) return found.tone;
+        if (["green", "blue", "amber", "violet"].indexOf(fallbackTone) >= 0) return fallbackTone;
+        return "blue";
+      }
+      function statusOptions(current) {
+        const labels = STATUS_OPTIONS.map((item) => item.label);
+        const all = current && labels.indexOf(current) < 0 ? [current].concat(labels) : labels.slice();
+        return all.map((label) => "<option" + (label === current ? " selected" : "") + ">" + esc(label) + "</option>").join("");
+      }
+      function bucketEntries(bucket) {
+        const rows = [];
+        state.projects.forEach((project) => {
+          const list = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+          if (!list.length) {
+            if (toneOf(project) === bucket) rows.push({ id: project.id, label: project.name });
+            return;
+          }
+          list.forEach((item) => {
+            if (toneClass(item.tone) === bucket) {
+              rows.push({ id: project.id, label: project.name + " · " + String(item.name || "").replace(/^فرآیند\s+/, "") });
+            }
+          });
+        });
+        return rows;
+      }
+      function signalLinks(bucket) {
+        const list = bucketEntries(bucket);
+        if (!list.length) return '<p class="signal-empty">موردی نیست</p>';
+        return '<div class="signal-links">' + list.map((row) =>
+          '<a href="#project-' + esc(row.id) + '" data-jump="' + esc(row.id) + '">' + esc(row.label) + "</a>"
+        ).join("") + "</div>";
+      }
+      function jumpToProject(projectId) {
+        const card = document.getElementById("project-" + projectId);
+        if (!card) return;
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        card.classList.add("flash");
+        clearTimeout(jumpToProject.timer);
+        jumpToProject.timer = setTimeout(() => card.classList.remove("flash"), 1600);
+      }
+      function processBySlot(project, slot) {
+        if (!project) return null;
+        if (slot === "target") return project.targetProcess;
+        return (project.processes || [])[Number(slot)] || null;
+      }
+      function applyProjectStatus(project, label) {
+        project.statusText = label;
+        project.statusTone = toneForStatus(label, project.statusTone);
+        project.needsManager = project.statusTone === "violet";
+        if (project.needsManager && !project.managerTag) project.managerTag = "منتظر مدیر";
+        if (!project.needsManager) project.managerTag = "";
+      }
+      function applyProcessStatus(item, label) {
+        item.status = label;
+        item.tone = toneForStatus(label, item.tone);
+      }
+      function deleteProcessNote(projectId, slot) {
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        const item = processBySlot(project, slot);
+        if (!item) return;
+        delete item.note;
+        editingProcKey = "";
+        saveDraft();
+        render();
+        publishToSite();
+      }
+      function saveProcessNote(projectId, slot) {
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        const item = processBySlot(project, slot);
+        const field = document.querySelector('textarea[data-proc-field="' + projectId + ":" + slot + '"]');
+        if (!item || !field) return;
+        const text = field.value.trim();
+        if (text) item.note = text;
+        else delete item.note;
+        editingProcKey = "";
+        saveDraft();
+        render();
+        publishToSite();
+      }
+      function saveProjectNote(projectId) {
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        const field = document.querySelector('textarea[data-project-note="' + projectId + '"]');
+        const text = field ? field.value.trim() : "";
+        if (!project || !text) { showToast("متن گزارش خالی است."); return; }
+        const now = getNowJalali();
+        const updateId = "u_" + Date.now();
+        project.updates = project.updates || [];
+        project.updates.unshift({
+          id: updateId,
+          date: now.shortDate,
+          time: now.dateTime,
+          source: "manual",
+          text: text,
+          progress: project.progress,
+          statusText: project.statusText
+        });
+        addDaily(project, text, updateId);
+        editingProjectNote = "";
+        saveDraft();
+        render();
+        publishToSite();
+      }
       function reportActions(projectId, updateId) {
         if (!isAdminView || !updateId) return "";
         return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">ویرایش گزارش</button><button class="mini danger" type="button" data-delete-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">حذف گزارش</button></div>';
@@ -1128,7 +1278,79 @@
         preview.splice(Number(drop.getAttribute("data-drop")), 1);
         paintPreview("");
       });
+      document.addEventListener("change", (event) => {
+        const projectPick = event.target.closest("[data-project-status]");
+        if (projectPick) {
+          const project = (state.projects || []).find((item) => item.id === projectPick.getAttribute("data-project-status"));
+          if (!project) return;
+          applyProjectStatus(project, projectPick.value);
+          saveDraft();
+          render();
+          publishToSite();
+          return;
+        }
+        const procPick = event.target.closest("[data-proc-status]");
+        if (!procPick) return;
+        const project = (state.projects || []).find((item) => item.id === procPick.getAttribute("data-proc-status"));
+        const item = processBySlot(project, procPick.getAttribute("data-slot"));
+        if (!item) return;
+        applyProcessStatus(item, procPick.value);
+        saveDraft();
+        render();
+        publishToSite();
+      });
       document.addEventListener("click", (event) => {
+        const jump = event.target.closest("[data-jump]");
+        if (jump) {
+          event.preventDefault();
+          jumpToProject(jump.getAttribute("data-jump"));
+          return;
+        }
+        const editProc = event.target.closest("[data-edit-proc]");
+        if (editProc) {
+          editingProcKey = editProc.getAttribute("data-edit-proc") + ":" + editProc.getAttribute("data-slot");
+          editingReportId = "";
+          editingProjectNote = "";
+          render();
+          const procField = document.querySelector("textarea.report-live");
+          if (procField) procField.focus();
+          return;
+        }
+        const saveProc = event.target.closest("[data-save-proc]");
+        if (saveProc) {
+          saveProcessNote(saveProc.getAttribute("data-save-proc"), saveProc.getAttribute("data-slot"));
+          return;
+        }
+        const deleteProc = event.target.closest("[data-delete-proc]");
+        if (deleteProc) {
+          deleteProcessNote(deleteProc.getAttribute("data-delete-proc"), deleteProc.getAttribute("data-slot"));
+          return;
+        }
+        if (event.target.closest("[data-cancel-proc]")) {
+          editingProcKey = "";
+          render();
+          return;
+        }
+        const editProject = event.target.closest("[data-edit-project-note]");
+        if (editProject) {
+          editingProjectNote = editProject.getAttribute("data-edit-project-note");
+          editingProcKey = "";
+          editingReportId = "";
+          render();
+          const noteField = document.querySelector("textarea.report-live");
+          if (noteField) noteField.focus();
+          return;
+        }
+        const saveProject = event.target.closest("[data-save-project-note]");
+        if (saveProject) {
+          saveProjectNote(saveProject.getAttribute("data-save-project-note"));
+          return;
+        }
+        if (event.target.closest("[data-cancel-project-note]")) {
+          editingProjectNote = "";
+          render();
+          return;
+        }
         const edit = event.target.closest("[data-edit-report]");
         const save = event.target.closest("[data-save-report]");
         const remove = event.target.closest("[data-delete-report]");

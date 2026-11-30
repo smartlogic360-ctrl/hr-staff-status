@@ -321,7 +321,7 @@
     actions.forEach((action) => {
       if (action.type !== "update_project") return;
       const project = (projects || []).find((item) => item.id === action.projectId);
-      if (project && !action.processName) {
+      if (project) {
         const processName = mentionedProcess(project, text);
         if (processName) action.processName = processName;
       }
