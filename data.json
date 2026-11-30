@@ -1,5 +1,5 @@
 {
-  "savedAt": 1796042094225,
+  "savedAt": 1796044124841,
   "shareMode": false,
   "meta": {
     "title": "داشبورد وضعیت و برنامه‌ریزی پروژه‌ها — ماژول HR & Staff",
@@ -18,6 +18,14 @@
     "reviewDate": ""
   },
   "activityLog": [
+    {
+      "id": "log_1796044124837",
+      "date": "۱۴۰۵/۰۹/۰۹ - ۱۶:۳۸",
+      "source": "voice",
+      "actionType": "create_project",
+      "projectName": "مدیریت آموزش",
+      "summary": "تعریف پروژه جدید دستورالعمل مدیریت آموزش"
+    },
     {
       "id": "log_1796038978675",
       "date": "۱۴۰۵/۰۹/۰۹ - ۱۵:۱۲",
@@ -286,12 +294,61 @@
       "managerComment": "",
       "lastUpdatedVersion": "",
       "updates": []
+    },
+    {
+      "id": "p1796044124837",
+      "group": "new",
+      "name": "مدیریت آموزش",
+      "platform": "ماژول HR & Staff",
+      "processLayout": "single",
+      "processes": [
+        {
+          "name": "دستورالعمل مدیریت آموزش",
+          "scope": "فرآیند مستقل این پروژه",
+          "status": "منتظر مدیر",
+          "tone": "violet",
+          "note": "نیاز به زمان‌بندی و جلسه با ذینفعان"
+        }
+      ],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "منتظر مدیر",
+      "statusTone": "violet",
+      "progress": 0,
+      "done": "",
+      "remaining": "ارائه زمان‌بندی به مدیر و برگزاری جلسه با ذینفعان",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": true,
+      "managerTag": "منتظر مدیر",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": [
+        {
+          "id": "u_1796044124837",
+          "date": "۱۴۰۵/۰۹/۰۹",
+          "time": "۱۴۰۵/۰۹/۰۹ - ۱۶:۳۸",
+          "source": "voice",
+          "text": "تعریف پروژه جدید دستورالعمل مدیریت آموزش",
+          "progress": 0,
+          "statusText": "منتظر مدیر"
+        }
+      ]
     }
   ],
   "dailyReports": [
     {
       "date": "۱۴۰۵/۰۹/۰۹",
       "items": [
+        {
+          "projectId": "p1796044124837",
+          "projectName": "مدیریت آموزش",
+          "text": "تعریف پروژه جدید دستورالعمل مدیریت آموزش",
+          "updateId": "u_1796044124837",
+          "status": "منتظر مدیر",
+          "progress": 0,
+          "tone": "wait"
+        },
         {
           "projectId": "p1",
           "projectName": "جذب و استخدام",
