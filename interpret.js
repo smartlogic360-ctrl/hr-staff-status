@@ -223,11 +223,25 @@
       && /(?:یک|یه)\s+پروژه|پروژه\s+جدید|سرفصل\s+جدید/.test(s);
   }
 
+  function canonicalStatus(label, fallback) {
+    const text = norm(label);
+    if (!text) return fallback || "در حال انجام";
+    if (/لانچ/.test(text)) return "لانچ‌شده";
+    if (/منتظر\s*مدیر|نظر مدیر/.test(text)) return "منتظر مدیر";
+    if (/منتظر انتشار/.test(text)) return "منتظر انتشار";
+    if (/گیر|متوقف|بلوکه|معلق/.test(text)) return "گیرکرده";
+    if (/اصلاح/.test(text)) return "در حال اصلاح فرآیند";
+    if (/تحلیل/.test(text)) return "در حال تحلیل";
+    if (/ذینفع|uat/i.test(text)) return "تست ذینفعان";
+    if (/در حال انجام/.test(text)) return "در حال انجام";
+    return text.length <= 40 ? text : (fallback || "در حال انجام");
+  }
+
   function toneOfLabel(label, fallback) {
     const text = norm(label);
     if (/لانچ/.test(text)) return "green";
     if (/مدیر/.test(text)) return "violet";
-    if (/گیر|متوقف|تاخیر|تأخیر/.test(text)) return "amber";
+    if (/گیر|متوقف|تاخیر|تأخیر|بلوکه|معلق/.test(text)) return "amber";
     if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet") return fallback;
     return "blue";
   }
@@ -244,19 +258,35 @@
     return "فرآیند " + name;
   }
 
+  function fallbackName(text) {
+    let s = norm(text);
+    s = s.replace(/^(?:خب|ببین|آره|سلام)\s+/, "");
+    s = s.replace(/^(?:من\s+)?(?:می\s*خوام|میخوام|لطفا)\s+/, "");
+    s = s.replace(/^(?:یه|یک)\s+پروژه(?:\s+جدید)?\s*(?:رو\s+)?(?:تعریف کنم|اضافه کنم|بسازم|ایجاد کنم|ثبت کنم|تعریف کن|اضافه کن|بساز)?\s*/, "");
+    s = s.replace(/^(?:به\s+اسم|به\s+نام|با\s+نام|اسمش|نامش)\s+/, "");
+    const cut = s.split(/\s+(?:با|که|دارای|شامل|وضعیت|فرآیند|زیر)|[،.؟!:：]/)[0].trim();
+    if (cut.length >= 2 && !/^(?:پروژه|جدید)$/.test(cut)) return cut.slice(0, 60);
+    return "پروژه جدید";
+  }
+
   function guessProjectName(text) {
     const s = norm(text);
-    const named = s.match(/(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان|اسمش|نامش)\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|فرآیند|سه|دو|چهار|پنج)|[،.؟!]|$)/);
+    const named = s.match(/(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان|اسمش|نامش)\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|فرآیند|سه|دو|چهار|پنج)|[،.؟!:：]|$)/);
     if (named) {
-      const name = norm(named[1]).replace(/^(?:یک|یه|پروژه|جدید)\s+/g, "").replace(/\s+(?:رو|را)$/g, "").trim();
+      const name = norm(named[1]).replace(/^(?:یک|یه|پروژه|جدید)\s+/g, "").replace(/\s+(?:رو|را|است|هست|باشد|باشه)$/g, "").trim();
       if (name.length >= 2 && name.length <= 70) return name;
     }
-    const loose = s.match(/پروژه(?:\s+جدید)?\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|رو|را)|[،.؟!]|$)/);
+    const colon = s.match(/پروژه(?:\s+جدید)?\s*[:：-]\s*([^،.؟!]{2,70})/);
+    if (colon) {
+      const name = norm(colon[1]).replace(/^(?:یک|یه|جدید)\s+/g, "").trim();
+      if (name.length >= 2 && name.length <= 70) return name;
+    }
+    const loose = s.match(/پروژه(?:\s+جدید)?\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|رو|را|فرآیند)|[،.؟!]|$)/);
     if (loose) {
       const name = norm(loose[1]).replace(/^(?:یک|یه|جدید|به\s+اسم|به\s+نام)\s+/g, "").trim();
-      if (name.length >= 2 && name.length <= 70 && !/^(?:اضافه|تعریف|ایجاد|ثبت)$/.test(name)) return name;
+      if (name.length >= 2 && name.length <= 70 && !/^(?:اضافه|تعریف|ایجاد|ثبت|کن|کنم)$/.test(name)) return name;
     }
-    return "";
+    return fallbackName(text);
   }
 
   function guessProcesses(text) {
@@ -287,7 +317,7 @@
       const source = typeof item === "string" ? { name: item } : (item || {});
       const name = cleanProcessName(source.name || source.title || "");
       if (!name || rows.some((row) => row.name === name)) return;
-      const status = source.status || source.statusText || "در حال انجام";
+      const status = canonicalStatus(source.status || source.statusText || "", "در حال انجام");
       rows.push({
         name: name,
         status: status,
@@ -301,27 +331,33 @@
   function knownProject(action, projects) {
     if (!action) return false;
     const name = norm(action.projectName || action.name || "");
-    return (projects || []).some((project) => project.id === action.projectId || (name && norm(project.name) === name));
+    return (projects || []).some((project) => {
+      if (action.projectId && project.id === action.projectId) return true;
+      if (!name) return false;
+      if (norm(project.name) === name) return true;
+      return aliasesFor(project).some((alias) => alias === name);
+    });
   }
 
   function blankCreate(text) {
     const cursor = /cursor|کرسر/i.test(text);
     const hamra = /همرا|بیزاجی/.test(text);
     const inferred = infer(text);
-    const statusText = inferred.statusText && inferred.statusText.length <= 40 ? inferred.statusText : (inferred.tone === "violet" ? "منتظر مدیر" : "در حال انجام");
+    const statusText = canonicalStatus(inferred.statusText && inferred.statusText.length <= 40 ? inferred.statusText : "", inferred.tone === "violet" ? "منتظر مدیر" : (inferred.tone === "amber" ? "گیرکرده" : "در حال انجام"));
+    const tone = toneOfLabel(statusText, inferred.tone || "blue");
     return {
       type: "create_project",
       group: cursor ? "cursor" : "new",
       platform: cursor ? "Cursor" : hamra ? "سامانه همرا (بیزاجی)" : "ماژول HR & Staff",
       name: guessProjectName(text),
       statusText: statusText,
-      statusTone: inferred.tone || "blue",
+      statusTone: tone,
       progress: inferred.progress == null ? 0 : inferred.progress,
       remaining: inferred.remaining || "",
       done: polishReport(text),
       needsManager: !!inferred.needsManager,
       managerTag: inferred.needsManager ? "منتظر مدیر" : "",
-      processes: guessProcesses(text)
+      processes: guessProcesses(text).map((item) => ({ name: item.name, status: statusText, tone: tone, note: "" }))
     };
   }
 
@@ -329,12 +365,12 @@
     const created = blankCreate(text);
     const name = norm(action.name || action.projectName || action.title || "");
     if (name) created.name = name;
-    if (action.group === "cursor" || action.group === "ongoing" || action.group === "new") created.group = action.group;
-    if (action.platform) created.platform = action.platform;
+    if (action.group === "cursor" && /cursor|کرسر/i.test(text)) created.group = "cursor";
+    else if (action.group === "ongoing" || action.group === "new") created.group = action.group;
     const status = action.statusText || action.newStatusText;
     if (status) {
-      created.statusText = status;
-      created.statusTone = toneOfLabel(status, action.statusTone || action.newStatusTone);
+      created.statusText = canonicalStatus(status, created.statusText);
+      created.statusTone = toneOfLabel(created.statusText, action.statusTone || action.newStatusTone);
     }
     const progress = action.progress != null ? action.progress : action.newProgress;
     if (progress != null && progress !== "" && !Number.isNaN(Number(progress))) created.progress = Number(progress);
@@ -344,6 +380,7 @@
     if (action.managerTag) created.managerTag = action.managerTag;
     const processes = asProcessList(action.processes || action.subprocesses);
     if (processes.length) created.processes = processes;
+    if (created.name === "پروژه جدید" && !(action.name || action.projectName || action.title)) created.name = fallbackName(action.updateText || action.done || text);
     return created;
   }
 
@@ -354,7 +391,7 @@
       if (!action) return;
       const type = action.type || "";
       const creating = type === "create_project" || type === "add_project" || type === "new_project" || type === "create";
-      const unnamedUpdate = (type === "update_project" || !type) && !knownProject(action, projects) && (action.name || action.projectName || action.processes);
+      const unnamedUpdate = (type === "update_project" || !type) && !knownProject(action, projects);
       if (creating || unnamedUpdate) {
         const created = createFromAction(action, text);
         if (created.name) creates.push(created);

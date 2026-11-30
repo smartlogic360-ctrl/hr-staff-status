@@ -292,7 +292,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261130e"></script>
+  <script src="interpret.js?v=20261130g"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -757,7 +757,7 @@
             projectName: project.name,
             summary: report || ("پروژه جدید: " + project.name)
           });
-          state.meta.date = now.longDate;
+          if (state.meta) state.meta.date = now.longDate;
           return true;
         }
         const project = findProject(action);
@@ -817,7 +817,7 @@
           projectName: project.name,
           summary: action.updateText
         });
-        state.meta.date = now.longDate;
+        if (state.meta) state.meta.date = now.longDate;
         addDaily(project, action.updateText, updateId);
         return true;
       }
@@ -1185,7 +1185,11 @@
           return;
         }
         if (!preview.length) {
-          box.innerHTML = heard + '<p class="empty">اسم پروژه داخل ویس پیدا نشد. نام یکی از پروژه‌ها را بگو؛ مثلاً جذب، دبیرخانه، قرارداد یا تسویه.</p>';
+          const source = lastTranscript || document.getElementById("voiceText").value.trim();
+          if (source) preview = [actionFromText({}, source)];
+        }
+        if (!preview.length) {
+          box.innerHTML = heard + '<p class="empty">متنی برای ساخت پروژه پیدا نشد.</p>';
           document.getElementById("confirmRow").hidden = true;
           return;
         }
@@ -1205,6 +1209,28 @@
           return '<article><strong>' + esc(name) + "</strong>" + where + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + '</textarea><p>وضعیت جدید: ' + esc(nextStatus) + " · " + fa(nextProgress) + '٪</p><p class="hint">' + esc(was) + '</p><div class="preview-actions"><button class="mini" type="button" data-focus="' + index + '">ویرایش</button><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
+      }
+      function actionFromText(action, text) {
+        const source = String(text || (action && (action.updateText || action.done)) || "").trim();
+        const built = window.HrInterpret ? window.HrInterpret.interpretLocally(source, state.projects) : { actions: [] };
+        const actions = built.actions || [];
+        if ((!action || !action.type) && actions.length === 1 && actions[0].type === "update_project") return actions[0];
+        const sample = actions.find((item) => item.type === "create_project") || {};
+        const processes = (action && action.processes && action.processes.length) ? action.processes : (sample.processes || []);
+        return {
+          type: "create_project",
+          name: (action && (action.name || action.projectName)) || sample.name || "پروژه جدید",
+          group: sample.group || "new",
+          platform: sample.platform || "ماژول HR & Staff",
+          statusText: (action && (action.statusText || action.newStatusText)) || sample.statusText || "در حال انجام",
+          statusTone: (action && (action.statusTone || action.newStatusTone)) || sample.statusTone || "blue",
+          progress: action && action.progress != null ? action.progress : (action && action.newProgress != null ? action.newProgress : (sample.progress || 0)),
+          remaining: (action && (action.remaining || action.newRemaining)) || sample.remaining || "",
+          done: (action && (action.done || action.updateText)) || sample.done || source,
+          processes: processes,
+          needsManager: action && action.needsManager != null ? !!action.needsManager : !!sample.needsManager,
+          managerTag: (action && action.managerTag) || sample.managerTag || ""
+        };
       }
       async function confirmVoice() {
         document.querySelectorAll("#preview [data-create-name]").forEach((field) => {
@@ -1246,9 +1272,20 @@
             action.processes = action.processes.filter((item) => String(item.name || "").trim());
           }
         });
-        preview = preview.filter((action) => action.type === "create_project" ? String(action.name || "").trim() : String(action.updateText || "").trim());
+        const sourceText = lastTranscript || document.getElementById("voiceText").value.trim();
+        preview = preview.map((action) => {
+          if (action.type === "create_project") {
+            if (!String(action.name || "").trim()) action.name = "پروژه جدید";
+            if (!String(action.done || "").trim()) action.done = sourceText;
+            return action;
+          }
+          if (action.type === "update_project" && findProject(action) && String(action.updateText || "").trim()) return action;
+          return actionFromText(action, sourceText);
+        }).filter((action) => action.type === "create_project" ? String(action.name || "").trim() : String(action.updateText || "").trim());
+        if (!preview.length && sourceText) preview = [actionFromText({}, sourceText)];
         let applied = 0;
         preview.forEach((action) => { if (applyAction(action)) applied += 1; });
+        if (!applied && sourceText && applyAction(actionFromText({}, sourceText))) applied = 1;
         if (!applied) { showToast("چیزی برای ثبت پیدا نشد."); return; }
         saveDraft();
         render();
