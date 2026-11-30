@@ -132,7 +132,10 @@
     }
     textarea { min-height: 110px; resize: vertical; }
     .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    .btn.on { background: var(--stuck-bg); border-color: #efd3a8; }
+    .btn.on { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    #recAudio { width: 100%; margin-top: 10px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: #e11d48; margin-left: 6px; }
     .preview { margin-top: 12px; }
     .preview article { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
     .preview p { margin: 4px 0 0; }
@@ -193,11 +196,12 @@
   <div class="mask admin-only" id="mask">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
       <h2 id="voiceTitle">ثبت وضعیت با ویس</h2>
-      <p class="hint">اسم پروژه را بگویید و توضیح دهید چه شده. متن کامل روی همان پروژه می‌نشیند. قبل از انتشار، پیش‌نمایش را می‌بینید.</p>
-      <textarea id="voiceText" placeholder="مثلاً: پروژه دبیرخانه، دستورالعمل هنوز منتشر نشده و بیست روز است گیر کرده‌ایم."></textarea>
+      <p class="hint">اول ضبط کن. وقتی حرفت تمام شد، پردازش را بزن تا ویس شنیده شود و پروژه به‌روز شود. قبل از انتشار، پیش‌نمایش را می‌بینی.</p>
+      <p class="hint" id="recStatus">آماده ضبط</p>
+      <audio id="recAudio" hidden controls></audio>
       <div class="row">
-        <button class="btn" id="micBtn" type="button">شروع ویس</button>
-        <button class="btn primary" id="readBtn" type="button">خواندن متن</button>
+        <button class="btn" id="micBtn" type="button">شروع ضبط</button>
+        <button class="btn primary" id="readBtn" type="button" disabled>پردازش</button>
       </div>
       <div class="preview" id="preview"></div>
       <div class="row" id="confirmRow" hidden>
@@ -206,7 +210,8 @@
       </div>
       <details class="settings">
         <summary>کلیدها، فقط روی همین مرورگر</summary>
-        <p class="hint">کلید Gemini اختیاری است. اگر نباشد، متن همین‌جا خوانده می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
+        <p class="hint">برای شنیدن ویس، کلید Gemini لازم است و فقط روی همین مرورگر می‌ماند. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
+        <textarea id="voiceText" placeholder="اگر میکروفون نبود، اینجا بنویس." style="margin-bottom:8px"></textarea>
         <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
         <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
       </details>
@@ -236,8 +241,15 @@
 
       let state = null;
       let preview = [];
-      let recognition = null;
+      let recorder = null;
+      let recordStream = null;
+      let recordChunks = [];
+      let recordBlob = null;
+      let recordTimer = null;
+      let recordStarted = 0;
+      let stopWait = null;
       let listening = false;
+      let lastTranscript = "";
 
       function esc(value) {
         return String(value || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -569,60 +581,134 @@
 
       function openVoice() {
         document.getElementById("mask").classList.add("open");
-        document.getElementById("voiceText").focus();
+      }
+      function clearRecording() {
+        if (recordTimer) clearInterval(recordTimer);
+        recordTimer = null;
+        recordChunks = [];
+        recordBlob = null;
+        const audio = document.getElementById("recAudio");
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.removeAttribute("src");
+        audio.hidden = true;
+        document.getElementById("readBtn").disabled = true;
+        document.getElementById("recStatus").textContent = "آماده ضبط";
       }
       function closeVoice() {
-        stopMic();
         document.getElementById("mask").classList.remove("open");
+        stopRecorder();
         preview = [];
+        lastTranscript = "";
         document.getElementById("preview").innerHTML = "";
         document.getElementById("confirmRow").hidden = true;
+        clearRecording();
       }
-      function stopMic() {
-        listening = false;
+      function setRecButton(recording) {
         const btn = document.getElementById("micBtn");
-        btn.classList.remove("on");
-        btn.textContent = "شروع ویس";
-        if (recognition) {
-          try { recognition.stop(); } catch (e) {}
-        }
+        btn.classList.toggle("on", recording);
+        btn.innerHTML = recording ? '<i class="dot"></i>پایان ضبط' : "شروع ضبط";
       }
-      function toggleMic() {
-        const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!Rec) {
-          showToast("این مرورگر ویس را مستقیم نمی‌گیرد. متن را بنویسید.");
+      function releaseStream() {
+        if (recordStream) recordStream.getTracks().forEach((track) => track.stop());
+        recordStream = null;
+      }
+      function finishRecording() {
+        listening = false;
+        if (recordTimer) clearInterval(recordTimer);
+        recordTimer = null;
+        setRecButton(false);
+        releaseStream();
+        const done = stopWait;
+        stopWait = null;
+        if (!document.getElementById("mask").classList.contains("open")) {
+          if (done) done();
           return;
         }
-        if (listening) { stopMic(); return; }
-        const box = document.getElementById("voiceText");
-        const base = box.value.trim();
-        recognition = new Rec();
-        recognition.lang = "fa-IR";
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.onresult = (event) => {
-          let finals = "";
-          let interim = "";
-          for (let i = 0; i < event.results.length; i++) {
-            const chunk = event.results[i][0].transcript;
-            if (event.results[i].isFinal) finals += chunk + " ";
-            else interim += chunk;
-          }
-          box.value = (base + " " + finals + interim).replace(/\s+/g, " ").trim();
-        };
-        recognition.onerror = () => stopMic();
-        recognition.onend = () => { if (listening) stopMic(); };
-        recognition.start();
+        recordBlob = new Blob(recordChunks, { type: (recorder && recorder.mimeType) || "audio/webm" });
+        const audio = document.getElementById("recAudio");
+        if (audio.src) URL.revokeObjectURL(audio.src);
+        audio.src = URL.createObjectURL(recordBlob);
+        audio.hidden = false;
+        document.getElementById("readBtn").disabled = !recordBlob.size;
+        const seconds = Math.max(1, Math.round((Date.now() - recordStarted) / 1000));
+        document.getElementById("recStatus").textContent = recordBlob.size
+          ? "ضبط شد، " + fa(seconds) + " ثانیه. حالا پردازش را بزن."
+          : "صدایی ضبط نشد. دوباره شروع کن.";
+        if (done) done();
+      }
+      function stopRecorder() {
+        if (recorder && recorder.state === "recording") {
+          return new Promise((resolve) => {
+            stopWait = resolve;
+            recorder.stop();
+          });
+        }
+        listening = false;
+        setRecButton(false);
+        releaseStream();
+        return Promise.resolve();
+      }
+      async function toggleMic() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+          showToast("این مرورگر ضبط صدا را ندارد. صفحه را با لینک ادمین باز کن.");
+          return;
+        }
+        if (listening) {
+          stopRecorder();
+          return;
+        }
+        try {
+          recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (err) {
+          showToast("دسترسی میکروفون داده نشد.");
+          return;
+        }
+        if (!document.getElementById("mask").classList.contains("open")) {
+          releaseStream();
+          return;
+        }
+        const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+        const mime = types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+        recordChunks = [];
+        recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+        recorder.ondataavailable = (event) => { if (event.data && event.data.size) recordChunks.push(event.data); };
+        recorder.onstop = finishRecording;
+        recorder.start(250);
         listening = true;
-        document.getElementById("micBtn").classList.add("on");
-        document.getElementById("micBtn").textContent = "توقف ویس";
+        recordStarted = Date.now();
+        setRecButton(true);
+        document.getElementById("readBtn").disabled = true;
+        document.getElementById("recStatus").innerHTML = '<i class="dot"></i>در حال ضبط';
+        recordTimer = setInterval(() => {
+          const seconds = Math.floor((Date.now() - recordStarted) / 1000);
+          document.getElementById("recStatus").innerHTML = '<i class="dot"></i>در حال ضبط  ' + fa(seconds) + " ثانیه";
+        }, 500);
+      }
+      function blobToBase64(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1] || "");
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
       }
       async function readVoice() {
+        if (listening) await stopRecorder();
         const text = document.getElementById("voiceText").value.trim();
-        if (!text) { showToast("اول متن یا ویس را وارد کنید."); return; }
+        if (!recordBlob && !text) { showToast("اول ضبط کن، بعد پردازش را بزن."); return; }
         saveSecrets();
         const button = document.getElementById("readBtn");
         button.disabled = true;
+        button.textContent = "در حال پردازش";
+        const payload = {
+          text: text,
+          apiKey: document.getElementById("apiKey").value.trim(),
+          projects: state.projects
+        };
+        if (recordBlob && recordBlob.size) {
+          payload.audioBase64 = await blobToBase64(recordBlob);
+          payload.mimeType = recordBlob.type || "audio/webm";
+        }
         let result = null;
         const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
           ? ["/api/interpret"]
@@ -632,28 +718,40 @@
             const res = await fetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text: text, apiKey: document.getElementById("apiKey").value.trim(), projects: state.projects })
+              body: JSON.stringify(payload)
             });
-            if (!res.ok) continue;
-            result = await res.json();
-            if (result && Array.isArray(result.actions)) break;
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data) continue;
+            result = data;
+            break;
           } catch (e) {}
         }
-        if (!result || !Array.isArray(result.actions)) {
-          result = window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] };
+        if (!result) {
+          result = payload.audioBase64
+            ? { actions: [], error: "سرور پردازش روی این کامپیوتر روشن نیست. داشبورد را از میانبر دسکتاپ باز کن." }
+            : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
         }
-        button.disabled = false;
-        preview = result.actions || [];
-        paintPreview();
+        button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
+        button.textContent = "پردازش";
+        lastTranscript = result.transcript || "";
+        preview = result.error ? [] : (result.actions || []);
+        if (result.error) preview = [];
+        paintPreview(result.error || "");
       }
-      function paintPreview() {
+      function paintPreview(errorText) {
         const box = document.getElementById("preview");
-        if (!preview.length) {
-          box.innerHTML = '<p class="empty">اسم پروژه را داخل متن پیدا نکردم. نام یکی از پروژه‌ها را بگویید؛ مثلاً جذب، دبیرخانه، قرارداد یا تسویه.</p>';
+        const heard = lastTranscript ? '<p class="hint">شنیده شد: ' + esc(lastTranscript) + "</p>" : "";
+        if (errorText) {
+          box.innerHTML = heard + '<p class="empty">' + esc(errorText) + "</p>";
           document.getElementById("confirmRow").hidden = true;
           return;
         }
-        box.innerHTML = preview.map((action) => {
+        if (!preview.length) {
+          box.innerHTML = heard + '<p class="empty">اسم پروژه داخل ویس پیدا نشد. نام یکی از پروژه‌ها را بگو؛ مثلاً جذب، دبیرخانه، قرارداد یا تسویه.</p>';
+          document.getElementById("confirmRow").hidden = true;
+          return;
+        }
+        box.innerHTML = heard + preview.map((action) => {
           if (action.type === "create_project") {
             return "<article><strong>پروژه جدید: " + esc(action.name) + "</strong><p>" + esc(action.statusText || "تازه‌تعریف‌شده") + "</p></article>";
           }
@@ -680,6 +778,9 @@
       document.getElementById("voiceBtn").addEventListener("click", openVoice);
       document.getElementById("publishBtn").addEventListener("click", () => publishToSite());
       document.getElementById("micBtn").addEventListener("click", toggleMic);
+      document.getElementById("voiceText").addEventListener("input", () => {
+        if (!listening && document.getElementById("voiceText").value.trim()) document.getElementById("readBtn").disabled = false;
+      });
       document.getElementById("readBtn").addEventListener("click", () => readVoice());
       document.getElementById("confirmBtn").addEventListener("click", () => confirmVoice());
       document.getElementById("cancelBtn").addEventListener("click", closeVoice);
