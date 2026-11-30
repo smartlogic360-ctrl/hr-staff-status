@@ -1,0 +1,243 @@
+{
+  "savedAt": 1796025000000,
+  "shareMode": false,
+  "meta": {
+    "title": "داشبورد وضعیت و برنامه‌ریزی پروژه‌ها — ماژول HR & Staff",
+    "subtitle": "نمای شفاف از ۱۲ فرآیند و سامانه مستقل (در قالب ۷ سرفصل پروژه‌ای)، روند پیشرفت، لاگ تغییرات و محورهای همسویی.",
+    "department": "دپارتمان تکنولوژی • مهندسی محصول",
+    "presenterName": "آرمین شریفیان",
+    "presenterRole": "مهندس محصول",
+    "managerName": "محمد بستام",
+    "managerRole": "مدیر ارشد تکنولوژی",
+    "scope": "ماژول HR & Staff",
+    "date": "دوشنبه ۹ آذر ۱۴۰۵",
+    "version": "۱.۰"
+  },
+  "managerComment": {
+    "text": "",
+    "reviewDate": ""
+  },
+  "activityLog": [
+    {
+      "id": "log_init",
+      "date": "۱۴۰۵/۰۹/۰۹",
+      "source": "manual",
+      "actionType": "init",
+      "projectName": "پورتفولیو HR & Staff",
+      "summary": "ایجاد نسخه پایه داشبورد با ۷ سرفصل پروژه‌ای (۱۲ فرآیند و سامانه مستقل)."
+    }
+  ],
+  "groups": [
+    {
+      "id": "ongoing",
+      "title": "۱. پروژه‌های جاری و مستقر (شامل ۸ فرآیند مستقل در همرا)"
+    },
+    {
+      "id": "new",
+      "title": "۲. پروژه‌های جدید واگذارشده در ماژول HR & Staff"
+    },
+    {
+      "id": "cursor",
+      "title": "۳. پروژه‌های توسعه‌ای و هوشمندسازی (Cursor)"
+    }
+  ],
+  "projects": [
+    {
+      "id": "p1",
+      "group": "ongoing",
+      "name": "جذب و استخدام",
+      "platform": "سامانه همرا (بیزاجی)",
+      "processLayout": "grid",
+      "processes": [
+        {
+          "name": "فرآیند مجوز جذب",
+          "scope": "تحلیل، طراحی و پیاده‌سازی مستقل در همرا",
+          "status": "لانچ‌شده",
+          "tone": "green"
+        },
+        {
+          "name": "فرآیند مجوز استخدام",
+          "scope": "تحلیل، طراحی و پیاده‌سازی مستقل در همرا",
+          "status": "لانچ‌شده",
+          "tone": "green"
+        },
+        {
+          "name": "فرآیند درخواست هدکانت افزایشی",
+          "scope": "تحلیل، طراحی و پیاده‌سازی مستقل در همرا",
+          "status": "لانچ‌شده",
+          "tone": "green"
+        }
+      ],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "هر ۳ فرآیند لانچ‌شده • تکمیل جدول هدکانت",
+      "statusTone": "green",
+      "progress": 85,
+      "done": "هر ۳ فرآیند به‌صورت کاملاً مستقل تحلیل، پیاده‌سازی و با موفقیت در همرا لانچ شدند. به‌دلیل عدم تحویل جدول هدکانت از سمت واحد بودجه طی ۸ ماه گذشته، جهت جلوگیری از توقف جذب، فرآیندها با اطلاع‌رسانی شفاف در سامانه (مشروط به به‌روزرسانی پس از تکمیل جدول) عملیاتی شدند. جلسه مشترک با واحد بودجه نیز هماهنگ شده است.",
+      "remaining": "برگزاری جلسه تصمیم‌گیری مشترک با حضور تیم توسعه همرا، تیم دیتا، مهندس محصول و واحد بودجه برای بررسی جدول هدکانت اعلام‌شده توسط بودجه و نهایی‌سازی برنامه به‌روزرسانی هر ۳ فرآیند.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": false,
+      "managerTag": "",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p2",
+      "group": "ongoing",
+      "name": "خروج پرسنل و تسویه حساب",
+      "platform": "سامانه همرا (بیزاجی)",
+      "processLayout": "funnel",
+      "processes": [
+        {
+          "name": "فرآیند خروج اضطراری",
+          "scope": "تحلیل و پیاده‌سازی مستقل • متصل به تسویه",
+          "status": "تست ذینفعان (UAT)",
+          "tone": "blue"
+        },
+        {
+          "name": "فرآیند قطع همکاری",
+          "scope": "تحلیل و پیاده‌سازی مستقل • متصل به تسویه",
+          "status": "تست ذینفعان (UAT)",
+          "tone": "blue"
+        },
+        {
+          "name": "فرآیند استعفا",
+          "scope": "تحلیل و پیاده‌سازی مستقل • متصل به تسویه",
+          "status": "تست ذینفعان (UAT)",
+          "tone": "blue"
+        }
+      ],
+      "flowConnectorLabel": "اتصال یکپارچه و خودکار هر ۳ فرآیند مبدا به فرآیند چهارم",
+      "targetProcess": {
+        "name": "فرآیند تسویه حساب (فرآیند ۴)",
+        "scope": "فرآیند مستقل جامع تسویه حساب • تحلیل و پیاده‌سازی کامل با دریافت خودکار اطلاعات از ۳ فرآیند مبدا",
+        "status": "تست ذینفعان (UAT)",
+        "tone": "blue"
+      },
+      "statusText": "۴ فرآیند در تست ذینفعان (آستانه لانچ)",
+      "statusTone": "blue",
+      "progress": 80,
+      "done": "تحلیل و پیاده‌سازی کامل هر ۴ فرآیند مستقل (شامل ۳ فرآیند مبدا: خروج اضطراری، قطع همکاری، استعفا و فرآیند چهارم: تسویه حساب با اتصال یکپارچه به آن‌ها) انجام شده و کل مجموعه جهت تست کاربری (UAT) در اختیار تیم ذینفع قرار گرفته است.",
+      "remaining": "دریافت نکات تست تیم ذینفع، اعمال اصلاحات و بهبودهای نهایی، اجرای پایلوت و در نهایت لانچ همزمان هر ۴ فرآیند.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": false,
+      "managerTag": "",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p3",
+      "group": "ongoing",
+      "name": "اتوماسیون اداری (دبیرخانه)",
+      "platform": "سامانه همرا (بیزاجی)",
+      "processLayout": "single",
+      "processes": [],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "لانچ‌شده • انتظار انتشار دستورالعمل",
+      "statusTone": "amber",
+      "progress": 95,
+      "done": "فرآیند به‌طور کامل در همرا لانچ شده و کلیه تعهدات همزمان با لانچ (از جمله ویدئوی آموزشی و تدوین دستورالعمل) آماده و نهایی شده است؛ تمامی موارد به‌جز انتشار دستورالعمل تکمیل و تایید شده است.",
+      "remaining": "تنها مورد باقی‌مانده، انتشار دستورالعمل از سوی واحد تضمین کیفیت است که با وجود گذشت ۲۰ روز هنوز منتشر نشده و نیازمند پیگیری جهت بستن رسمی پروژه است.",
+      "linkUrl": "https://sky.orchidpharmed.com/browse/BA-9442",
+      "linkLabel": "مستندات گزارش: BA-9442",
+      "needsManager": false,
+      "managerTag": "",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p4",
+      "group": "new",
+      "name": "بهبود فرآیند قراردادها",
+      "platform": "سامانه همرا (بیزاجی)",
+      "processLayout": "single",
+      "processes": [],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "منتظر جلسه همسویی با مدیر",
+      "statusTone": "violet",
+      "progress": 20,
+      "done": "نسخه پایه فرآیند پیش‌تر لانچ شده است. پس از واگذاری پروژه و دریافت درخواست‌های بهبود، جلسه استخراج نیازمندی‌ها با واحد حقوقی برگزار و جزئیات مطرح‌شده (ویس جلسه) جهت بررسی ثبت شده است.",
+      "remaining": "برگزاری جلسه همسویی با مدیر برای جمع‌بندی نیازمندی‌های حقوقی، سپس انجام تحلیل نهایی و تحویل به تیم توسعه همرا جهت پیاده‌سازی بهبودها.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": true,
+      "managerTag": "نیازمند تعیین زمان جلسه با مدیر",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p5",
+      "group": "new",
+      "name": "سامانه ارزیابی عملکرد (CDC)",
+      "platform": "توسعه اختصاصی (خارج از همرا)",
+      "processLayout": "single",
+      "processes": [],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "مرحله تحویل‌گیری (Handover)",
+      "statusTone": "blue",
+      "progress": 10,
+      "done": "پروژه در چارچوب ماژول HR & Staff تحویل گرفته شده و مشخص شده سامانه خارج از بستر همرا و توسط فرناز توسعه داده شده است.",
+      "remaining": "برگزاری هرچه‌سریع‌تر جلسه فنی و تحویل‌گیری با فرناز جهت شفاف‌سازی میزان پیشرفت فعلی سامانه، شناخت دقیق اقلام باقی‌مانده و برنامه‌ریزی ادامه کار.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": false,
+      "managerTag": "",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p6",
+      "group": "cursor",
+      "name": "هوشمندسازی مستندات",
+      "platform": "Cursor",
+      "processLayout": "single",
+      "processes": [],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "آماده نهایی‌سازی • منتظر پلن مدیر",
+      "statusTone": "violet",
+      "progress": 45,
+      "done": "بخش قابل توجهی از کارهای اولیه، طراحی و پیاده‌سازی پایه‌ای پروژه پیش‌تر روی Cursor انجام شده و آماده ورود به فاز نهایی است.",
+      "remaining": "نهایی‌سازی و پیاده‌سازی عملیاتی پروژه؛ برای تنظیم اولویت در کنار سایر پروژه‌های ماژول، منتظر ابلاغ پلن و زمان‌بندی از سوی مدیر است.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": true,
+      "managerTag": "نیازمند ابلاغ پلن از سوی مدیر",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    },
+    {
+      "id": "p7",
+      "group": "cursor",
+      "name": "ثبت مساله",
+      "platform": "Cursor • تعریف مشترک با مدیر",
+      "processLayout": "single",
+      "processes": [],
+      "flowConnectorLabel": "",
+      "targetProcess": null,
+      "statusText": "ایده آماده • منتظر پلن پیاده‌سازی",
+      "statusTone": "violet",
+      "progress": 25,
+      "done": "ایده‌پردازی و تعریف اولیه پروژه به‌صورت مشترک با مدیر انجام شده و پیش‌طرح/نمونه ایده روی Cursor آماده است.",
+      "remaining": "شروع پیاده‌سازی رسمی پروژه مطابق با پلن و اولویت‌بندی مشخص‌شده توسط مدیر.",
+      "linkUrl": "",
+      "linkLabel": "",
+      "needsManager": true,
+      "managerTag": "نیازمند ابلاغ پلن از سوی مدیر",
+      "managerComment": "",
+      "lastUpdatedVersion": "",
+      "updates": []
+    }
+  ]
+}
