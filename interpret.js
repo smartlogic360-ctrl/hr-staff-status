@@ -216,6 +216,160 @@
     };
   }
 
+  function wantsNewProject(text) {
+    const s = norm(text);
+    if (/پروژه\s+جدید|سرفصل\s+جدید|پروژه\s+تازه/.test(s)) return true;
+    return /(?:اضافه کن|اضافه کنم|تعریف کن|تعریف کنم|ایجاد کن|ایجاد کنم|بساز|بسازم|ثبت کن|ثبت کنم)/.test(s)
+      && /(?:یک|یه)\s+پروژه|پروژه\s+جدید|سرفصل\s+جدید/.test(s);
+  }
+
+  function toneOfLabel(label, fallback) {
+    const text = norm(label);
+    if (/لانچ/.test(text)) return "green";
+    if (/مدیر/.test(text)) return "violet";
+    if (/گیر|متوقف|تاخیر|تأخیر/.test(text)) return "amber";
+    if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet") return fallback;
+    return "blue";
+  }
+
+  function cleanProcessName(value) {
+    let name = norm(value)
+      .replace(/^(?:فرآیند|زیر\s*شاخه|زیرشاخه)\s+/, "")
+      .replace(/^(?:یک|یه|و)\s+/, "")
+      .replace(/\s+(?:است|هست|داره|دارد|باشه|باشد)$/g, "")
+      .replace(/[.:؛!?؟]+$/g, "")
+      .trim();
+    if (name.length < 2 || name.length > 50) return "";
+    if (/^(?:جدید|پروژه|وضعیت|در حال|سه|دو|چهار|داره|دارد|است|هست|کن|کنم|باشه|باشد)$/.test(name)) return "";
+    return "فرآیند " + name;
+  }
+
+  function guessProjectName(text) {
+    const s = norm(text);
+    const named = s.match(/(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان|اسمش|نامش)\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|فرآیند|سه|دو|چهار|پنج)|[،.؟!]|$)/);
+    if (named) {
+      const name = norm(named[1]).replace(/^(?:یک|یه|پروژه|جدید)\s+/g, "").replace(/\s+(?:رو|را)$/g, "").trim();
+      if (name.length >= 2 && name.length <= 70) return name;
+    }
+    const loose = s.match(/پروژه(?:\s+جدید)?\s+(.+?)(?=\s+(?:با|که|دارای|شامل|وضعیت|رو|را)|[،.؟!]|$)/);
+    if (loose) {
+      const name = norm(loose[1]).replace(/^(?:یک|یه|جدید|به\s+اسم|به\s+نام)\s+/g, "").trim();
+      if (name.length >= 2 && name.length <= 70 && !/^(?:اضافه|تعریف|ایجاد|ثبت)$/.test(name)) return name;
+    }
+    return "";
+  }
+
+  function guessProcesses(text) {
+    const s = norm(text);
+    const found = [];
+    const add = (value) => {
+      const name = cleanProcessName(value);
+      if (name && found.indexOf(name) < 0) found.push(name);
+    };
+    const named = /فرآیند\s+(?!ها\b|های\b)([^،.:]{2,40})/g;
+    let match;
+    while ((match = named.exec(s))) add(match[1]);
+    if (!found.length) {
+      const listed = s.match(/(?:فرآیندها|سه\s+تا\s+فرآیند|دو\s+تا\s+فرآیند|چهار\s+تا\s+فرآیند|پنج\s+تا\s+فرآیند|چند\s+(?:تا\s+)?فرآیند|زیر\s*شاخه\s*ها|زیرشاخه\s*ها|زیرمجموعه|شامل)\s*(?:اش|هاش)?\s*(?:داره|دارد|عبارتند از)?\s*[:：]?\s*(.+)$/);
+      if (listed) {
+        let tail = listed[1].split(/\s+وضعیت|\s+پیشرفت|\s+درصد/)[0];
+        const colon = tail.match(/[:：]\s*(.+)$/);
+        if (colon) tail = colon[1];
+        tail.split(/،|؛|\s+و\s+/).forEach(add);
+      }
+    }
+    return found.map((name) => ({ name: name, status: "در حال انجام", tone: "blue", note: "" }));
+  }
+
+  function asProcessList(value) {
+    const rows = [];
+    (Array.isArray(value) ? value : []).forEach((item) => {
+      const source = typeof item === "string" ? { name: item } : (item || {});
+      const name = cleanProcessName(source.name || source.title || "");
+      if (!name || rows.some((row) => row.name === name)) return;
+      const status = source.status || source.statusText || "در حال انجام";
+      rows.push({
+        name: name,
+        status: status,
+        tone: toneOfLabel(status, source.tone),
+        note: source.note || ""
+      });
+    });
+    return rows;
+  }
+
+  function knownProject(action, projects) {
+    if (!action) return false;
+    const name = norm(action.projectName || action.name || "");
+    return (projects || []).some((project) => project.id === action.projectId || (name && norm(project.name) === name));
+  }
+
+  function blankCreate(text) {
+    const cursor = /cursor|کرسر/i.test(text);
+    const hamra = /همرا|بیزاجی/.test(text);
+    const inferred = infer(text);
+    const statusText = inferred.statusText && inferred.statusText.length <= 40 ? inferred.statusText : (inferred.tone === "violet" ? "منتظر مدیر" : "در حال انجام");
+    return {
+      type: "create_project",
+      group: cursor ? "cursor" : "new",
+      platform: cursor ? "Cursor" : hamra ? "سامانه همرا (بیزاجی)" : "ماژول HR & Staff",
+      name: guessProjectName(text),
+      statusText: statusText,
+      statusTone: inferred.tone || "blue",
+      progress: inferred.progress == null ? 0 : inferred.progress,
+      remaining: inferred.remaining || "",
+      done: polishReport(text),
+      needsManager: !!inferred.needsManager,
+      managerTag: inferred.needsManager ? "منتظر مدیر" : "",
+      processes: guessProcesses(text)
+    };
+  }
+
+  function createFromAction(action, text) {
+    const created = blankCreate(text);
+    const name = norm(action.name || action.projectName || action.title || "");
+    if (name) created.name = name;
+    if (action.group === "cursor" || action.group === "ongoing" || action.group === "new") created.group = action.group;
+    if (action.platform) created.platform = action.platform;
+    const status = action.statusText || action.newStatusText;
+    if (status) {
+      created.statusText = status;
+      created.statusTone = toneOfLabel(status, action.statusTone || action.newStatusTone);
+    }
+    const progress = action.progress != null ? action.progress : action.newProgress;
+    if (progress != null && progress !== "" && !Number.isNaN(Number(progress))) created.progress = Number(progress);
+    if (action.remaining || action.newRemaining) created.remaining = action.remaining || action.newRemaining;
+    if (action.done || action.updateText) created.done = action.done || action.updateText;
+    if (action.needsManager != null) created.needsManager = !!action.needsManager;
+    if (action.managerTag) created.managerTag = action.managerTag;
+    const processes = asProcessList(action.processes || action.subprocesses);
+    if (processes.length) created.processes = processes;
+    return created;
+  }
+
+  function finalizeActions(actions, text, projects) {
+    const creates = [];
+    const updates = [];
+    (Array.isArray(actions) ? actions : []).forEach((action) => {
+      if (!action) return;
+      const type = action.type || "";
+      const creating = type === "create_project" || type === "add_project" || type === "new_project" || type === "create";
+      const unnamedUpdate = (type === "update_project" || !type) && !knownProject(action, projects) && (action.name || action.projectName || action.processes);
+      if (creating || unnamedUpdate) {
+        const created = createFromAction(action, text);
+        if (created.name) creates.push(created);
+        return;
+      }
+      if (type === "update_project") updates.push(action);
+    });
+    if (!creates.length && wantsNewProject(text)) {
+      const created = blankCreate(text);
+      if (created.name) creates.push(created);
+    }
+    if (creates.length) return creates;
+    return limitToSpoken(updates, text, projects);
+  }
+
   function interpretLocally(raw, projects) {
     const text = norm(raw);
     const list = Array.isArray(projects) ? projects : [];
@@ -256,7 +410,7 @@
       });
     }
 
-    return { transcript: text, actions: limitToSpoken(actions, text, list), engine: "local" };
+    return { transcript: text, actions: finalizeActions(actions, text, list), engine: "local" };
   }
 
   function focusProjectId(text, projects) {
@@ -340,6 +494,14 @@
 
   function chooseResult(geminiResult, text, projects) {
     const local = interpretLocally(text, projects);
+    if (wantsNewProject(text)) {
+      const source = geminiResult && Array.isArray(geminiResult.actions) && geminiResult.actions.length ? geminiResult.actions : local.actions;
+      return {
+        transcript: (geminiResult && geminiResult.transcript) || text,
+        actions: finalizeActions(source, text, projects),
+        engine: (geminiResult && geminiResult.engine) || "local"
+      };
+    }
     const localUpdates = (local.actions || []).filter((action) => action.type === "update_project");
     if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) {
       local.actions.forEach((action) => ensureReport(action, text));
@@ -366,7 +528,7 @@
     } else {
       repaired.actions.forEach((action) => ensureReport(action, text));
     }
-    repaired.actions = limitToSpoken(repaired.actions, text, projects);
+    repaired.actions = finalizeActions(repaired.actions, text, projects);
     return repaired;
   }
 

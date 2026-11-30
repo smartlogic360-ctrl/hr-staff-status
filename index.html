@@ -202,7 +202,11 @@
     .dot { display: inline-block; width: 8px; height: 8px; border-radius: 99px; background: #e11d48; margin-left: 6px; }
     .preview { margin-top: 12px; }
     .preview article { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
-    .preview p { margin: 4px 0 0; }
+    .preview input[type="text"], .preview select {
+      width: 100%; margin-top: 8px; border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 10px; background: #fff; color: var(--ink);
+    }
+    .preview ol { margin: 8px 0 0; }
     details.settings { margin-top: 12px; }
     .toast {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -288,7 +292,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261130b"></script>
+  <script src="interpret.js?v=20261130e"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -696,30 +700,64 @@
       function applyAction(action) {
         const now = getNowJalali();
         if (action.type === "create_project") {
+          if (!String(action.name || "").trim()) return false;
+          const processes = (Array.isArray(action.processes) ? action.processes : []).map((item) => ({
+            name: item.name,
+            scope: item.scope || "فرآیند مستقل این پروژه",
+            status: item.status || "در حال انجام",
+            tone: ["green", "blue", "amber", "violet"].indexOf(item.tone) >= 0 ? item.tone : "blue",
+            note: item.note || ""
+          })).filter((item) => item.name);
+          const tone = ["green", "blue", "amber", "violet"].indexOf(action.statusTone) >= 0 ? action.statusTone : "blue";
           const project = {
             id: "p" + Date.now(),
-            group: action.group || "new",
-            name: action.name,
+            group: action.group === "cursor" || action.group === "ongoing" || action.group === "new" ? action.group : "new",
+            name: String(action.name).trim(),
             platform: action.platform || "ماژول HR & Staff",
-            processLayout: "single",
-            processes: [],
+            processLayout: processes.length > 1 ? "grid" : "single",
+            processes: processes,
             flowConnectorLabel: "",
             targetProcess: null,
-            statusText: action.statusText || "تازه‌تعریف‌شده",
-            statusTone: action.statusTone || "blue",
-            progress: Number(action.progress) || 0,
+            statusText: action.statusText || "در حال انجام",
+            statusTone: tone,
+            progress: Math.max(0, Math.min(100, Math.round(Number(action.progress) || 0))),
             done: "",
             remaining: action.remaining || "",
             linkUrl: "",
             linkLabel: "",
-            needsManager: !!action.needsManager,
-            managerTag: action.managerTag || "",
+            needsManager: !!action.needsManager || tone === "violet",
+            managerTag: action.managerTag || (tone === "violet" ? "منتظر مدیر" : ""),
             managerComment: "",
             lastUpdatedVersion: "",
             updates: []
           };
           state.projects.push(project);
-          addDaily(project, "پروژه جدید ثبت شد: " + project.name);
+          const report = String(action.done || "").trim();
+          if (report) {
+            const updateId = "u_" + Date.now();
+            project.updates.unshift({
+              id: updateId,
+              date: now.shortDate,
+              time: now.dateTime,
+              source: "voice",
+              text: report,
+              progress: project.progress,
+              statusText: project.statusText
+            });
+            addDaily(project, report, updateId);
+          } else {
+            addDaily(project, "پروژه جدید ثبت شد: " + project.name);
+          }
+          state.activityLog = state.activityLog || [];
+          state.activityLog.unshift({
+            id: "log_" + Date.now(),
+            date: now.dateTime,
+            source: "voice",
+            actionType: "create_project",
+            projectName: project.name,
+            summary: report || ("پروژه جدید: " + project.name)
+          });
+          state.meta.date = now.longDate;
           return true;
         }
         const project = findProject(action);
@@ -1012,7 +1050,7 @@
           "- newStatusTone یکی از green، blue، amber، violet. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
-          "- پروژه جدید فقط اگر صریحاً گفت یک پروژه جدید اضافه کن.",
+          "- پروژه جدید را فقط با type=create_project برگردان و هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"گزارش کوتاه از همان حرف\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
           "- فقط پروژه‌ای را برگردان که کاربر صریحاً درباره‌اش حرف زده. اگر یک پروژه گفته شد فقط یک action بده و وضعیت بقیه پروژه‌ها را از فهرست کپی نکن.",
           "- اگر پروژه مشخص نیست actions خالی باشد.",
           "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
@@ -1153,7 +1191,10 @@
         }
         box.innerHTML = heard + preview.map((action, index) => {
           if (action.type === "create_project") {
-            return '<article><div class="preview-top"><strong>پروژه جدید: ' + esc(action.name) + '</strong></div><p>' + esc(action.statusText || "تازه‌تعریف‌شده") + '</p><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+            const procs = (action.processes || []).map((item, procIndex) =>
+              '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال انجام") + "</select></li>"
+            ).join("");
+            return '<article><strong>پروژه جدید</strong><input type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در ویس نبود.</p>') + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
           const name = project ? project.name : (action.projectName || "پروژه نامشخص");
@@ -1166,13 +1207,46 @@
         document.getElementById("confirmRow").hidden = false;
       }
       async function confirmVoice() {
+        document.querySelectorAll("#preview [data-create-name]").forEach((field) => {
+          const index = Number(field.getAttribute("data-create-name"));
+          if (preview[index]) preview[index].name = field.value.trim();
+        });
+        document.querySelectorAll("#preview [data-create-status]").forEach((field) => {
+          const index = Number(field.getAttribute("data-create-status"));
+          if (!preview[index]) return;
+          preview[index].statusText = field.value;
+          preview[index].statusTone = toneForStatus(field.value, preview[index].statusTone);
+        });
+        document.querySelectorAll("#preview [data-create-proc]").forEach((field) => {
+          const parts = field.getAttribute("data-create-proc").split(":");
+          const action = preview[Number(parts[0])];
+          const item = action && action.processes && action.processes[Number(parts[1])];
+          if (item) item.name = field.value.trim();
+        });
+        document.querySelectorAll("#preview [data-create-proc-status]").forEach((field) => {
+          const parts = field.getAttribute("data-create-proc-status").split(":");
+          const action = preview[Number(parts[0])];
+          const item = action && action.processes && action.processes[Number(parts[1])];
+          if (!item) return;
+          item.status = field.value;
+          item.tone = toneForStatus(field.value, item.tone);
+        });
+        document.querySelectorAll("#preview [data-create-report]").forEach((field) => {
+          const index = Number(field.getAttribute("data-create-report"));
+          if (preview[index]) preview[index].done = field.value.trim();
+        });
         document.querySelectorAll("#preview textarea[data-report]").forEach((field) => {
           const index = Number(field.getAttribute("data-report"));
           if (!preview[index]) return;
           preview[index].updateText = field.value.trim();
           if (preview[index].processName) preview[index].processNote = preview[index].updateText;
         });
-        preview = preview.filter((action) => action.type === "create_project" || (action.updateText || "").trim());
+        preview.forEach((action) => {
+          if (action.type === "create_project" && Array.isArray(action.processes)) {
+            action.processes = action.processes.filter((item) => String(item.name || "").trim());
+          }
+        });
+        preview = preview.filter((action) => action.type === "create_project" ? String(action.name || "").trim() : String(action.updateText || "").trim());
         let applied = 0;
         preview.forEach((action) => { if (applyAction(action)) applied += 1; });
         if (!applied) { showToast("چیزی برای ثبت پیدا نشد."); return; }
