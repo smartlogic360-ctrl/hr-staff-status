@@ -201,6 +201,7 @@
       <audio id="recAudio" hidden controls></audio>
       <div class="row">
         <button class="btn" id="micBtn" type="button">شروع ضبط</button>
+        <button class="btn" id="stopBtn" type="button" hidden>توقف</button>
         <button class="btn primary" id="readBtn" type="button" disabled>پردازش</button>
       </div>
       <div class="preview" id="preview"></div>
@@ -249,6 +250,8 @@
       let recordStarted = 0;
       let stopWait = null;
       let listening = false;
+      let starting = false;
+      let ignoreStopUntil = 0;
       let lastTranscript = "";
 
       function esc(value) {
@@ -593,6 +596,7 @@
         audio.hidden = true;
         document.getElementById("readBtn").disabled = true;
         document.getElementById("recStatus").textContent = "آماده ضبط";
+        resetRecButtons();
       }
       function closeVoice() {
         document.getElementById("mask").classList.remove("open");
@@ -603,10 +607,17 @@
         document.getElementById("confirmRow").hidden = true;
         clearRecording();
       }
-      function setRecButton(recording) {
-        const btn = document.getElementById("micBtn");
-        btn.classList.toggle("on", recording);
-        btn.innerHTML = recording ? '<i class="dot"></i>پایان ضبط' : "شروع ضبط";
+      function resetRecButtons() {
+        const startBtn = document.getElementById("micBtn");
+        const stopBtn = document.getElementById("stopBtn");
+        startBtn.hidden = false;
+        startBtn.disabled = false;
+        stopBtn.hidden = true;
+        stopBtn.disabled = true;
+      }
+      function updateRecStatus() {
+        const seconds = Math.floor((Date.now() - recordStarted) / 1000);
+        document.getElementById("recStatus").textContent = "در حال ضبط · " + fa(seconds) + " ثانیه";
       }
       function releaseStream() {
         if (recordStream) recordStream.getTracks().forEach((track) => track.stop());
@@ -614,10 +625,11 @@
       }
       function finishRecording() {
         listening = false;
+        starting = false;
         if (recordTimer) clearInterval(recordTimer);
         recordTimer = null;
-        setRecButton(false);
         releaseStream();
+        resetRecButtons();
         const done = stopWait;
         stopWait = null;
         if (!document.getElementById("mask").classList.contains("open")) {
@@ -644,45 +656,78 @@
           });
         }
         listening = false;
-        setRecButton(false);
+        starting = false;
+        resetRecButtons();
         releaseStream();
         return Promise.resolve();
       }
-      async function toggleMic() {
+      async function startRecording() {
+        if (listening || starting) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
-          showToast("این مرورگر ضبط صدا را ندارد. صفحه را با لینک ادمین باز کن.");
+          showToast("این مرورگر ضبط صدا را ندارد.");
           return;
         }
-        if (listening) {
-          stopRecorder();
-          return;
-        }
+        starting = true;
+        document.getElementById("micBtn").disabled = true;
         try {
           recordStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch (err) {
+          starting = false;
+          document.getElementById("micBtn").disabled = false;
           showToast("دسترسی میکروفون داده نشد.");
           return;
         }
         if (!document.getElementById("mask").classList.contains("open")) {
           releaseStream();
+          starting = false;
+          resetRecButtons();
           return;
         }
-        const types = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
-        const mime = types.find((type) => MediaRecorder.isTypeSupported(type)) || "";
+        const mime = ["audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
         recordChunks = [];
-        recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+        try {
+          recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+        } catch (err) {
+          try { recorder = new MediaRecorder(recordStream); }
+          catch (e) {
+            releaseStream();
+            starting = false;
+            resetRecButtons();
+            showToast("ضبط روی این مرورگر شروع نشد.");
+            return;
+          }
+        }
         recorder.ondataavailable = (event) => { if (event.data && event.data.size) recordChunks.push(event.data); };
+        recorder.onerror = () => { showToast("ضبط صدا قطع شد. دوباره شروع کن."); };
+        recordStream.getTracks().forEach((track) => {
+          track.onended = () => { if (listening) showToast("میکروفون قطع شد."); };
+        });
         recorder.onstop = finishRecording;
-        recorder.start(250);
+        try {
+          recorder.start();
+        } catch (err) {
+          releaseStream();
+          starting = false;
+          resetRecButtons();
+          showToast("ضبط شروع نشد. صفحه را یک بار تازه کن.");
+          return;
+        }
         listening = true;
+        starting = false;
         recordStarted = Date.now();
-        setRecButton(true);
+        ignoreStopUntil = Date.now() + 800;
+        document.getElementById("micBtn").hidden = true;
+        const stopBtn = document.getElementById("stopBtn");
+        stopBtn.hidden = false;
+        stopBtn.disabled = true;
+        setTimeout(() => { if (listening) stopBtn.disabled = false; }, 800);
         document.getElementById("readBtn").disabled = true;
-        document.getElementById("recStatus").innerHTML = '<i class="dot"></i>در حال ضبط';
-        recordTimer = setInterval(() => {
-          const seconds = Math.floor((Date.now() - recordStarted) / 1000);
-          document.getElementById("recStatus").innerHTML = '<i class="dot"></i>در حال ضبط  ' + fa(seconds) + " ثانیه";
-        }, 500);
+        updateRecStatus();
+        recordTimer = setInterval(updateRecStatus, 250);
+      }
+      function requestStop() {
+        if (!listening || Date.now() < ignoreStopUntil) return;
+        stopRecorder();
       }
       function blobToBase64(blob) {
         return new Promise((resolve, reject) => {
@@ -728,7 +773,7 @@
         }
         if (!result) {
           result = payload.audioBase64
-            ? { actions: [], error: "سرور پردازش روی این کامپیوتر روشن نیست. داشبورد را از میانبر دسکتاپ باز کن." }
+            ? { actions: [], error: "پردازش انجام نشد. همین صفحه را یک بار تازه کن و دوباره بزن." }
             : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
         }
         button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
@@ -777,7 +822,8 @@
 
       document.getElementById("voiceBtn").addEventListener("click", openVoice);
       document.getElementById("publishBtn").addEventListener("click", () => publishToSite());
-      document.getElementById("micBtn").addEventListener("click", toggleMic);
+      document.getElementById("micBtn").addEventListener("click", startRecording);
+      document.getElementById("stopBtn").addEventListener("click", requestStop);
       document.getElementById("voiceText").addEventListener("input", () => {
         if (!listening && document.getElementById("voiceText").value.trim()) document.getElementById("readBtn").disabled = false;
       });
