@@ -18,7 +18,7 @@
     const ar = "٠١٢٣٤٥٦٧٨٩";
     let s = String(value || "");
     for (let i = 0; i < 10; i++) s = s.split(fa[i]).join(String(i)).split(ar[i]).join(String(i));
-    return s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim();
+    return s.replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\u200c/g, "").replace(/\s+/g, " ").trim();
   }
 
   function aliasesFor(project) {
@@ -93,8 +93,7 @@
 
     let remaining = null;
     const rem = clean.match(/(?:باقی\s*مانده|گام بعدی|کار بعدی)\s*[:：-]?\s*(.+)$/);
-    if (rem) remaining = rem[1].trim();
-    else if (tone === "amber" || tone === "violet") remaining = clean;
+    if (rem) remaining = polishReport(rem[1]);
 
     let done = null;
     if (/انجام شد|برگزار شد|لانچ|تمام شد|بسته شد/.test(clean)) done = clean;
@@ -102,14 +101,75 @@
     return { progress, tone, statusText, needsManager, remaining, done };
   }
 
+  function mentionedProcess(project, text) {
+    const hay = norm(text);
+    const items = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+    let best = "";
+    items.forEach((item) => {
+      const name = norm(item.name).replace(/^فرآیند\s+/, "");
+      if (name.length >= 3 && hay.indexOf(name) >= 0 && name.length > best.length) best = item.name;
+    });
+    return best;
+  }
+
+  function polishReport(text) {
+    let s = norm(text);
+    if (!s) return "";
+    s = s
+      .replace(/^(خب|ببین|آره|سلام)[،.\s]+/g, "")
+      .replace(/من\s+(می\s*خوام|میخوام)\s+/g, "")
+      .replace(/(یه|یک)\s+آپدیتی?\s+(بدم|بگم|کنم)\s*/g, "")
+      .replace(/در خصوص (یکی از )?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/راجع به (یکی از )?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/درباره (یکی از )?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/پروژه\s+[^،.]{2,80}?\s+که\s+/g, "")
+      .replace(/دوباره\s+مجدداً?\s+پیگیری کردم|مجدداً?\s+پیگیری کردم|دوباره\s+پیگیری کردم|پیگیری کردم/g, "پیگیری مجدد انجام شد")
+      .replace(/از اون طرف/g, "")
+      .replace(/گفتن که/g, "اعلام شد")
+      .replace(/منتشر می\s*شه/g, "منتشر می‌شود")
+      .replace(/می\s*شه/g, "می‌شود")
+      .replace(/الان هم از اون سه روز هم گذشته ولی/g, "مهلت سه روزه گذشته است اما")
+      .replace(/از اون سه روز هم گذشته/g, "مهلت سه روزه گذشته است")
+      .replace(/ولی /g, "اما ")
+      .replace(/(^|[\s،])من\s+/g, "$1")
+      .replace(/\s+/g, " ")
+      .replace(/^[،\s]+/, "")
+      .trim();
+    const parts = s.split(/[،.؛]|\s+و\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
+    const kept = parts.filter((part) => !/لانچ شده بود/.test(part));
+    const pool = kept.length ? kept : parts;
+    const chosen = pool.length <= 2 ? pool : pool.slice(-2);
+    s = chosen.join(". ").replace(/\s+/g, " ").trim();
+    if (s && !/[.؟!]$/.test(s)) s += ".";
+    return s;
+  }
+
+  function looksRaw(updateText, transcript) {
+    const report = norm(updateText);
+    const heard = norm(transcript);
+    if (!report) return true;
+    if (heard && report === heard) return true;
+    if (/آپدیت|می\s*خوام|می‌خوام|در خصوص|من یه|من یک/.test(report)) return true;
+    if (heard && report.length > 140 && report.length >= heard.length * 0.9) return true;
+    return false;
+  }
+
+  function ensureReport(action, source) {
+    if (!action || action.type !== "update_project") return;
+    const heard = norm(source || action.updateText || "");
+    if (looksRaw(action.updateText, heard)) action.updateText = polishReport(heard);
+    if (action.processNote && looksRaw(action.processNote, heard)) action.processNote = polishReport(action.processNote);
+  }
+
   function actionFrom(project, text) {
     const clean = norm(text);
     const inferred = infer(clean);
+    const processName = mentionedProcess(project, clean);
     return {
       type: "update_project",
       projectId: project.id,
       projectName: project.name,
-      updateText: clean,
+      updateText: polishReport(clean),
       newProgress: inferred.progress,
       newStatusText: inferred.statusText,
       newStatusTone: inferred.tone,
@@ -117,7 +177,8 @@
       newRemaining: inferred.remaining,
       needsManager: inferred.needsManager,
       managerTag: inferred.needsManager ? "نیازمند نظر مدیر" : null,
-      processUpdates: []
+      processName: processName || null,
+      processNote: processName ? polishReport(clean) : null
     };
   }
 
@@ -170,13 +231,13 @@
     if (!actions.length) return interpretLocally(text, projects);
     actions.forEach((action) => {
       if (action.type !== "update_project") return;
-      const current = norm(action.updateText || "");
-      const name = norm(action.projectName || "");
-      if (current.length < 18 || current === name || current === "پروژه " + name) {
-        const local = interpretLocally(text, projects);
-        const same = (local.actions || []).find((item) => item.type === "update_project" && item.projectId === action.projectId);
-        action.updateText = same && same.updateText ? same.updateText : text;
+      const project = (projects || []).find((item) => item.id === action.projectId);
+      if (project && !action.processName) {
+        const processName = mentionedProcess(project, text);
+        if (processName) action.processName = processName;
       }
+      if (action.processName && !action.processNote) action.processNote = action.updateText;
+      ensureReport(action, text);
       if (!action.newStatusText || !action.newStatusTone) {
         const inferred = infer(action.updateText || text);
         if (!action.newStatusText) action.newStatusText = inferred.statusText;
@@ -191,19 +252,31 @@
   function chooseResult(geminiResult, text, projects) {
     const local = interpretLocally(text, projects);
     const localUpdates = (local.actions || []).filter((action) => action.type === "update_project");
-    if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) return local;
+    if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) {
+      local.actions.forEach((action) => ensureReport(action, text));
+      return local;
+    }
     const repaired = repairResult(geminiResult, text, projects);
     if (localUpdates.length === 1) {
       const gemUpdates = repaired.actions.filter((action) => action.type === "update_project");
-      if (gemUpdates.length !== 1 || gemUpdates[0].projectId !== localUpdates[0].projectId) return local;
-      gemUpdates[0].updateText = localUpdates[0].updateText;
+      if (gemUpdates.length !== 1 || gemUpdates[0].projectId !== localUpdates[0].projectId) {
+        local.actions.forEach((action) => ensureReport(action, text));
+        return local;
+      }
       if (!gemUpdates[0].newStatusText) gemUpdates[0].newStatusText = localUpdates[0].newStatusText;
       if (!gemUpdates[0].newStatusTone) gemUpdates[0].newStatusTone = localUpdates[0].newStatusTone;
       if (gemUpdates[0].newProgress == null) gemUpdates[0].newProgress = localUpdates[0].newProgress;
       if (!gemUpdates[0].newRemaining) gemUpdates[0].newRemaining = localUpdates[0].newRemaining;
+      if (!gemUpdates[0].processName && localUpdates[0].processName) {
+        gemUpdates[0].processName = localUpdates[0].processName;
+        gemUpdates[0].processNote = gemUpdates[0].processNote || gemUpdates[0].updateText;
+      }
+      ensureReport(gemUpdates[0], text);
+    } else {
+      repaired.actions.forEach((action) => ensureReport(action, text));
     }
     return repaired;
   }
 
-  return { interpretLocally, repairResult, chooseResult, norm };
+  return { interpretLocally, repairResult, chooseResult, polishReport, norm };
 });

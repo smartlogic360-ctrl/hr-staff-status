@@ -34,9 +34,11 @@
     html, body { margin: 0; padding: 0; }
     body {
       font-family: Vazirmatn, "Segoe UI", Tahoma, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(900px 280px at 100% -40px, #fff 0%, transparent 55%),
+        var(--bg);
       color: var(--ink);
-      line-height: 1.6;
+      line-height: 1.65;
     }
     button, input, textarea { font: inherit; }
     button { cursor: pointer; }
@@ -67,6 +69,7 @@
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(31, 30, 28, .04);
     }
     [hidden] { display: none !important; }
     .signal { padding: 14px 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -80,10 +83,24 @@
     .mix { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: #eee; margin: 0 0 16px; }
     .mix span { display: block; height: 100%; }
     .split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 16px; align-items: start; }
-    .panel { padding: 16px 18px 8px; }
-    .panel h2, .group-title { margin: 0 0 8px; font-size: 15px; font-weight: 650; }
-    .bar { display: grid; grid-template-columns: minmax(150px, 280px) 1fr 36px; gap: 10px; align-items: center; margin: 0 0 8px; }
-    .bar .name { font-size: 13px; font-weight: 650; }
+    .panel { padding: 16px 18px 14px; }
+    .panel h2, .group-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+    .group-title { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    .bar-block { margin: 0; padding: 11px 2px; border-bottom: 1px solid #ece8e1; }
+    .bar-block:last-child { border-bottom: 0; }
+    .bar-block.has-kids {
+      margin: 0 0 12px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+    }
+    .bar { display: grid; grid-template-columns: minmax(170px, 1fr) 1.3fr 42px; gap: 10px; align-items: center; margin: 0; }
+    .bar .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 13px; }
+    .bar .name b { font-weight: 700; }
+    .count { flex: none; font-size: 11px; font-weight: 700; color: var(--flow); background: var(--flow-bg); border-radius: 999px; padding: 2px 8px; }
+    .kids { margin-top: 10px; padding: 8px; border-radius: 12px; background: #f3f2ee; display: grid; gap: 6px; }
+    .kids-label { margin: 0 2px 2px; font-size: 11px; font-weight: 700; color: var(--muted); }
     .track { height: 8px; background: #eeeae4; border-radius: 99px; overflow: hidden; }
     .fill { height: 100%; border-radius: 99px; width: 0; transition: width .45s ease; }
     .pct { font-size: 12px; color: var(--muted); text-align: left; }
@@ -105,18 +122,26 @@
     .pill.stuck { background: var(--stuck-bg); color: var(--stuck); }
     .pill.wait { background: var(--wait-bg); color: var(--wait); }
     .card .track { margin: 12px 0 6px; }
-    .note { margin: 8px 0 0; font-size: 14px; }
     .block { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
     .card.wide { grid-column: 1 / -1; }
     .effort { margin: 10px 0 0; font-size: 13px; font-weight: 600; }
-    .procs { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-    .proc { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; background: #f7f6f3; border-radius: 12px; padding: 10px 12px; }
+    .procs { list-style: none; margin: 8px 0 0; padding: 8px; display: grid; gap: 6px; background: #f3f2ee; border-radius: 12px; }
+    .proc { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #ece8e1; border-right: 3px solid var(--flow); border-radius: 10px; padding: 10px 12px; }
+    .proc.ok { border-right-color: var(--ok); }
+    .proc.flow { border-right-color: var(--flow); }
+    .proc.stuck { border-right-color: var(--stuck); }
+    .proc.wait { border-right-color: var(--wait); }
     .proc strong { font-weight: 700; }
     .proc p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-    .n { color: var(--muted); font-weight: 700; margin-left: 4px; }
-    .join { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
-    .proc-mini { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-top: 6px; padding: 7px 10px; background: #f7f6f3; border-radius: 10px; }
+    .n, .kid-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 7px; background: #f3f2ee; color: var(--ink); font-size: 12px; font-weight: 700; }
+    .join { margin: 8px 0 0; padding: 6px 10px; color: var(--muted); font-size: 12px; background: #fff; border-radius: 8px; }
+    .proc-mini { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; margin: 0; padding: 8px 10px; background: #fff; border: 1px solid #ece8e1; border-right: 3px solid var(--flow); border-radius: 10px; }
+    .proc-mini.ok { border-right-color: var(--ok); }
+    .proc-mini.flow { border-right-color: var(--flow); }
+    .proc-mini.stuck { border-right-color: var(--stuck); }
+    .proc-mini.wait { border-right-color: var(--wait); }
     .proc-mini strong { font-size: 13px; font-weight: 700; }
+    .note { margin: 10px 0 0; padding: 10px 12px; background: #f7f6f3; border-radius: 12px; font-size: 14px; }
     details { margin-top: 8px; color: var(--muted); font-size: 13px; }
     summary { cursor: pointer; }
     .mask {
@@ -151,7 +176,8 @@
       header, .who { text-align: right; }
       header, .signals, .split, .cards { display: grid; grid-template-columns: 1fr; }
       .actions { justify-content: flex-start; }
-      .bar { grid-template-columns: 1fr; gap: 4px; }
+      .bar, .proc-mini { grid-template-columns: 1fr; gap: 4px; }
+      .bar .name { align-items: flex-start; }
     }
     @media print {
       .admin-only, .mask, .toast, .actions { display: none !important; }
@@ -196,7 +222,7 @@
   <div class="mask admin-only" id="mask">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
       <h2 id="voiceTitle">ثبت وضعیت با ویس</h2>
-      <p class="hint">اول ضبط کن. وقتی حرفت تمام شد، پردازش را بزن تا ویس شنیده شود و پروژه به‌روز شود. قبل از انتشار، پیش‌نمایش را می‌بینی.</p>
+      <p class="hint">اول ضبط کن. پردازش، متن ویس را به یک گزارش یکی دوخطی ویرایش می‌کند و روی همان پروژه یا فرآیند می‌گذارد. قبل از انتشار، پیش‌نمایش را می‌بینی.</p>
       <p class="hint" id="recStatus">آماده ضبط</p>
       <audio id="recAudio" hidden controls></audio>
       <div class="row">
@@ -371,7 +397,9 @@
         return { counts, processes };
       }
       function renderProcess(item, index) {
-        return '<li class="proc"><div><b class="n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><p>' + esc(item.scope || "") + '</p></div><span class="pill ' + toneClass(item.tone) + '">' + esc(item.status || "") + "</span></li>";
+        const tone = toneClass(item.tone);
+        const report = item.note ? '<p>' + esc(item.note) + "</p>" : "";
+        return '<li class="proc ' + tone + '"><div><b class="n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><p>' + esc(item.scope || "") + "</p>" + report + '</div><span class="pill ' + tone + '">' + esc(item.status || "") + "</span></li>";
       }
       function renderProcessList(project) {
         const sources = project.processes || [];
@@ -410,12 +438,13 @@
           const tone = toneOf(project);
           const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
           const count = processCount(project);
-          const name = esc(project.name) + (count > 1 ? " · " + fa(count) + " فرآیند" : "");
           const list = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
-          const subs = count > 1 ? list.map((item, index) =>
-            '<div class="proc-mini"><strong>' + fa(index + 1) + ". " + esc(item.name) + '</strong><span class="pill ' + toneClass(item.tone) + '">' + esc(item.status || "") + "</span></div>"
-          ).join("") : "";
-          return '<div class="bar-block"><div class="bar"><div class="name">' + name + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</div>";
+          const chip = count > 1 ? '<span class="count">' + fa(count) + " فرآیند</span>" : "";
+          const subs = count > 1 ? '<div class="kids"><p class="kids-label">فرآیندهای این سرفصل</p>' + list.map((item, index) => {
+            const itemTone = toneClass(item.tone);
+            return '<div class="proc-mini ' + itemTone + '"><b class="kid-n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><span class="pill ' + itemTone + '">' + esc(item.status || "") + "</span></div>";
+          }).join("") + "</div>" : "";
+          return '<section class="bar-block' + (count > 1 ? " has-kids" : "") + '"><div class="bar"><div class="name"><b>' + esc(project.name) + "</b>" + chip + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div></div>" + subs + "</section>";
         }).join("");
         document.getElementById("chart").innerHTML = "<h2>سرفصل‌ها و فرآیندهای داخل‌شان</h2>" + bars;
 
@@ -450,6 +479,15 @@
         return '<article class="card' + (count > 1 ? " wide" : "") + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + '</div><span class="pill ' + tone + '">' + esc(project.statusText || "") + '</span></div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + note + block + link + done + "</article>";
       }
 
+      function matchProcess(project, name) {
+        const needle = window.HrInterpret ? window.HrInterpret.norm(name).replace(/^فرآیند\s+/, "") : String(name || "").trim();
+        if (!needle || needle.length < 3) return null;
+        const items = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+        return items.find((item) => {
+          const current = window.HrInterpret ? window.HrInterpret.norm(item.name).replace(/^فرآیند\s+/, "") : item.name;
+          return current === needle || current.indexOf(needle) >= 0 || needle.indexOf(current) >= 0;
+        }) || null;
+      }
       function addDaily(project, text) {
         const now = getNowJalali();
         state.dailyReports = state.dailyReports || [];
@@ -503,7 +541,15 @@
         }
         if (action.newStatusText) project.statusText = action.newStatusText;
         if (["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0) project.statusTone = action.newStatusTone;
-        if (action.newRemaining) project.remaining = action.newRemaining;
+        if (action.newRemaining && action.newRemaining !== action.updateText) project.remaining = action.newRemaining;
+        const processItem = matchProcess(project, action.processName);
+        if (processItem) {
+          if (action.processNote || action.updateText) processItem.note = action.processNote || action.updateText;
+          if (action.newStatusText) processItem.status = action.newStatusText;
+          if (action.newStatusTone === "green" || action.newStatusTone === "blue" || action.newStatusTone === "amber" || action.newStatusTone === "violet") {
+            processItem.tone = action.newStatusTone;
+          }
+        }
         if (action.needsManager === true) {
           project.needsManager = true;
           project.managerTag = action.managerTag || "نیازمند نظر مدیر";
@@ -753,7 +799,8 @@
           "قواعد:",
           "- transcript باید عین حرف کاربر باشد، خلاصه یا فقط اسم پروژه نباشد.",
           "- اگر پروژه مشخص است type=update_project و projectId همان id باشد.",
-          "- updateText همان بخش کامل حرف کاربر درباره آن پروژه باشد.",
+          "- updateText گزارش رسمی برای مدیر است: فقط یک یا دو جمله. متن ویس را کپی نکن. مقدمه و کلماتی مثل «من»، «یه آپدیت بدم» و «در خصوص» را حذف کن و واقعیت، وضعیت و گام بعدی را بنویس.",
+          "- اگر حرف فقط درباره یک فرآیند داخل پروژه است، processName نام همان فرآیند از فهرست باشد و processNote همان گزارش کوتاه برای آن فرآیند. وگرنه processName خالی باشد.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
           "- newStatusText یک برچسب کوتاه از وضعیت واقعی.",
           "- newStatusTone یکی از green، blue، amber، violet. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
@@ -906,7 +953,8 @@
           const nextStatus = action.newStatusText || (project ? project.statusText : "");
           const nextProgress = action.newProgress == null || action.newProgress === "" ? (project ? project.progress : "") : action.newProgress;
           const was = project ? "وضعیت فعلی: " + project.statusText + " · " + project.progress + "٪" : "";
-          return "<article><strong>" + esc(name) + "</strong><p>" + esc(action.updateText || "") + "</p><p>وضعیت جدید: " + esc(nextStatus) + " · " + fa(nextProgress) + "٪</p><p class=\"hint\">" + esc(was) + "</p></article>";
+          const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
+          return "<article><strong>" + esc(name) + "</strong>" + where + "<p>گزارش: " + esc(action.processNote || action.updateText || "") + "</p><p>وضعیت جدید: " + esc(nextStatus) + " · " + fa(nextProgress) + "٪</p><p class=\"hint\">" + esc(was) + "</p></article>";
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
