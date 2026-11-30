@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <title>وضعیت پروژه‌ها</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -267,7 +268,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js"></script>
+  <script src="interpret.js?v=20261130"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -418,9 +419,10 @@
         });
         return { counts, processes };
       }
-      function renderProcess(item, index) {
+      function renderProcess(project, item, index) {
         const tone = toneClass(item.tone);
-        const report = item.note ? '<p>' + esc(item.note) + "</p>" : "";
+        const matched = item.note && (project.updates || []).find((entry) => entry.text === item.note);
+        const report = item.note ? reportBody(project.id, matched ? matched.id : "", item.note) : "";
         return '<li class="proc ' + tone + '"><div><b class="n">' + fa(index + 1) + '</b><strong>' + esc(item.name) + '</strong><p>' + esc(item.scope || "") + "</p>" + report + '</div><span class="pill ' + tone + '">' + esc(item.status || "") + "</span></li>";
       }
       function renderProcessList(project) {
@@ -429,10 +431,10 @@
         const count = sources.length + (target ? 1 : 0);
         if (count < 2) return "";
         let html = '<p class="effort">' + fa(count) + " فرآیند مستقل. هر کدام جدا تحلیل شده و زمانی به‌اندازه یک پروژه برده؛ به هم وابسته‌اند، ولی کار جداگانه‌اند.</p>";
-        html += "<ol class=\"procs\">" + sources.map(renderProcess).join("") + "</ol>";
+        html += "<ol class=\"procs\">" + sources.map((item, index) => renderProcess(project, item, index)).join("") + "</ol>";
         if (target) {
           if (project.flowConnectorLabel) html += '<p class="join">' + esc(project.flowConnectorLabel) + "</p>";
-          html += "<ol class=\"procs\">" + renderProcess(target, sources.length) + "</ol>";
+          html += "<ol class=\"procs\">" + renderProcess(project, target, sources.length) + "</ol>";
         }
         return html;
       }
@@ -442,7 +444,7 @@
         const workload = countUnits();
         document.getElementById("scope").textContent = meta.scope || "";
         document.getElementById("subtitle").textContent = "";
-        document.getElementById("credit").textContent = meta.presenterName || "";
+        document.getElementById("credit").textContent = String(meta.presenterName || "آرمین شریفیان").split("·")[0].replace(/برای\s+.+$/, "").trim();
         document.getElementById("today").textContent = now.longDate;
         document.getElementById("managerLink").href = PUBLIC_STATUS_URL;
 
@@ -496,7 +498,7 @@
         const latest = (project.updates || [])[0];
         const count = processCount(project);
         const link = project.linkUrl ? '<p class="platform"><a href="' + esc(project.linkUrl) + '" target="_blank" rel="noopener">' + esc(project.linkLabel || project.linkUrl) + "</a></p>" : "";
-        const note = latest ? '<div class="note">' + reportBody(project.id, latest.id, latest.text) + "</div>" : "";
+        const note = latest ? '<div class="note"><p class="hint">آخرین گزارش</p>' + reportBody(project.id, latest.id, latest.text) + "</div>" : "";
         const block = project.remaining ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
         const done = project.done ? "<details><summary>آنچه انجام شده</summary><p>" + esc(project.done) + "</p></details>" : "";
         const single = count < 2 ? '<p class="platform">یک فرآیند مستقل</p>' : "";
@@ -515,7 +517,7 @@
       let editingReportId = "";
       function reportActions(projectId, updateId) {
         if (!isAdminView || !updateId) return "";
-        return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">ویرایش</button><button class="mini danger" type="button" data-delete-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">حذف</button></div>';
+        return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">ویرایش گزارش</button><button class="mini danger" type="button" data-delete-report="' + esc(projectId) + '" data-update="' + esc(updateId) + '">حذف گزارش</button></div>';
       }
       function reportBody(projectId, updateId, text) {
         if (isAdminView && updateId && editingReportId === updateId) {
@@ -576,6 +578,7 @@
         const previousStatusTone = project.statusTone;
         const previousNeedsManager = !!project.needsManager;
         const previousManagerTag = project.managerTag || "";
+        const previousRemaining = project.remaining || "";
         const processItem = matchProcess(project, action.processName);
         const previousProcess = processItem ? {
           name: processItem.name,
@@ -614,6 +617,7 @@
           previousStatusTone: previousStatusTone,
           previousNeedsManager: previousNeedsManager,
           previousManagerTag: previousManagerTag,
+          previousRemaining: previousRemaining,
           previousProcess: previousProcess
         });
         state.activityLog = state.activityLog || [];
@@ -851,7 +855,7 @@
           "قواعد:",
           "- transcript باید عین حرف کاربر باشد، خلاصه یا فقط اسم پروژه نباشد.",
           "- اگر پروژه مشخص است type=update_project و projectId همان id باشد.",
-          "- updateText گزارش رسمی برای مدیر است: فقط یک یا دو جمله. متن ویس را کپی نکن. مقدمه و کلماتی مثل «من»، «یه آپدیت بدم» و «در خصوص» را حذف کن و واقعیت، وضعیت و گام بعدی را بنویس.",
+          "- updateText بازنویسی رسمی و دقیق همان حرف است. هر واقعیت، عدد، مهلت، نام و نتیجه را نگه دار. چیزی که کاربر نگفته اضافه نکن و وضعیت فهرست پروژه‌ها را کپی نکن. اگر چند نکته گفت همه را در حداکثر سه جمله بیاور. مقدمه گفتاری مثل «من»، «آپدیت بدم» و «در خصوص» را حذف کن.",
           "- اگر حرف فقط درباره یک فرآیند داخل پروژه است، processName نام همان فرآیند از فهرست باشد و processNote همان گزارش کوتاه برای آن فرآیند. وگرنه processName خالی باشد.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
           "- newStatusText یک برچسب کوتاه از وضعیت واقعی.",
@@ -1007,7 +1011,7 @@
           const nextProgress = action.newProgress == null || action.newProgress === "" ? (project ? project.progress : "") : action.newProgress;
           const was = project ? "وضعیت فعلی: " + project.statusText + " · " + project.progress + "٪" : "";
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
-          return '<article><strong>' + esc(name) + "</strong>" + where + '<textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + '</textarea><p>وضعیت جدید: ' + esc(nextStatus) + " · " + fa(nextProgress) + '٪</p><p class="hint">' + esc(was) + '</p><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          return '<article><strong>' + esc(name) + "</strong>" + where + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + '</textarea><p>وضعیت جدید: ' + esc(nextStatus) + " · " + fa(nextProgress) + '٪</p><p class="hint">' + esc(was) + '</p><div class="preview-actions"><button class="mini" type="button" data-focus="' + index + '">ویرایش</button><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
@@ -1044,6 +1048,7 @@
           if (removed.previousStatusTone) found.project.statusTone = removed.previousStatusTone;
           found.project.needsManager = !!removed.previousNeedsManager;
           found.project.managerTag = removed.previousManagerTag || "";
+          if (removed.previousRemaining != null) found.project.remaining = removed.previousRemaining;
         }
         if (removed.previousProcess) {
           const item = matchProcess(found.project, removed.previousProcess.name);
@@ -1112,6 +1117,12 @@
         if (preview[index].processName) preview[index].processNote = event.target.value;
       });
       document.getElementById("preview").addEventListener("click", (event) => {
+        const focus = event.target.closest("[data-focus]");
+        if (focus) {
+          const field = document.querySelector('#preview textarea[data-report="' + focus.getAttribute("data-focus") + '"]');
+          if (field) { field.focus(); field.setSelectionRange(field.value.length, field.value.length); }
+          return;
+        }
         const drop = event.target.closest("[data-drop]");
         if (!drop) return;
         preview.splice(Number(drop.getAttribute("data-drop")), 1);

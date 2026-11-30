@@ -117,16 +117,15 @@
     if (!s) return "";
     s = s
       .replace(/^(خب|ببین|آره|سلام)[،.\s]+/g, "")
-      .replace(/من\s+(می\s*خوام|میخوام)\s+/g, "")
-      .replace(/(یه|یک)\s+آپدیتی?\s+(بدم|بگم|کنم)\s*/g, "")
-      .replace(/در خصوص (یکی از )?پروژه\s*ها[،]?\s*/g, "")
-      .replace(/راجع به (یکی از )?پروژه\s*ها[،]?\s*/g, "")
-      .replace(/درباره (یکی از )?پروژه\s*ها[،]?\s*/g, "")
-      .replace(/پروژه\s+[^،.]{2,80}?\s+که\s+/g, "")
-      .replace(/دوباره\s+مجدداً?\s+پیگیری کردم|مجدداً?\s+پیگیری کردم|دوباره\s+پیگیری کردم|پیگیری کردم/g, "پیگیری مجدد انجام شد")
+      .replace(/من\s+(?:می\s*خوام|میخوام)\s+(?:یه\s+|یک\s+)?(?:آپدیت|گزارش)\s+(?:بدم|بگم|کنم)\s*/g, "")
+      .replace(/(?:یه|یک)\s+آپدیتی?\s+(?:بدم|بگم|کنم)\s*/g, "")
+      .replace(/(?:در خصوص|راجع به|درباره)\s+(?:یکی از\s+)?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/(?:صرف|فقط|تنها)\s+پروژه\s+/g, "")
+      .replace(/دوباره\s+مجدداً?\s+پیگیری کردم|مجدداً?\s+پیگیری کردم|دوباره\s+پیگیری کردم/g, "پیگیری مجدد انجام شد")
       .replace(/از اون طرف/g, "")
       .replace(/گفتن که/g, "اعلام شد")
       .replace(/منتشر می\s*شه/g, "منتشر می‌شود")
+      .replace(/نمی\s*شه/g, "نمی‌شود")
       .replace(/می\s*شه/g, "می‌شود")
       .replace(/الان هم از اون سه روز هم گذشته ولی/g, "مهلت سه روزه گذشته است اما")
       .replace(/از اون سه روز هم گذشته/g, "مهلت سه روزه گذشته است")
@@ -135,13 +134,43 @@
       .replace(/\s+/g, " ")
       .replace(/^[،\s]+/, "")
       .trim();
-    const parts = s.split(/[،.؛]|\s+و\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
-    const kept = parts.filter((part) => !/لانچ شده بود/.test(part));
-    const pool = kept.length ? kept : parts;
-    const chosen = pool.length <= 2 ? pool : pool.slice(-2);
-    s = chosen.join(". ").replace(/\s+/g, " ").trim();
+    const sentences = s.split(/(?<=[.؟!])\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
+    const pool = sentences.length ? sentences : [s];
+    s = pool.slice(0, 4).join(" ").replace(/\s+/g, " ").trim();
     if (s && !/[.؟!]$/.test(s)) s += ".";
     return s;
+  }
+
+  function contentWords(text) {
+    const stop = {
+      من: 1, که: 1, رو: 1, را: 1, از: 1, به: 1, با: 1, این: 1, اون: 1, آن: 1, یک: 1, یه: 1,
+      برای: 1, تا: 1, در: 1, هم: 1, شد: 1, است: 1, هست: 1, بود: 1, شده: 1, می: 1, های: 1, ها: 1,
+      پروژه: 1, کن: 1, کنم: 1, بدم: 1, گفت: 1, ولی: 1, اما: 1, اگر: 1, روی: 1, باید: 1, الان: 1,
+      حالا: 1, بعد: 1, قبل: 1, هنوز: 1, خیلی: 1, فقط: 1, صرف: 1, تنها: 1, یکی: 1, باشه: 1, باشد: 1
+    };
+    const seen = [];
+    norm(text).split(/[^\u0600-\u06FF0-9a-zA-Z]+/).forEach((word) => {
+      if (word.length < 3 || stop[word] || seen.indexOf(word) >= 0) return;
+      seen.push(word);
+    });
+    return seen;
+  }
+
+  function wordHits(needles, haystack) {
+    return needles.filter((word) => haystack.some((other) => other.indexOf(word) >= 0 || word.indexOf(other) >= 0)).length;
+  }
+
+  function faithful(report, transcript) {
+    const heard = contentWords(transcript);
+    const said = contentWords(report);
+    if (!heard.length) return said.length > 0;
+    if (!said.length) return false;
+    const covers = wordHits(heard, said) / heard.length;
+    const invented = said.filter((word) => !heard.some((other) => other.indexOf(word) >= 0 || word.indexOf(other) >= 0)).length / said.length;
+    const nums = norm(transcript).match(/[0-9۰-۹]+/g) || [];
+    const written = norm(report);
+    if (nums.some((num) => written.indexOf(num) < 0)) return false;
+    return covers >= 0.34 && invented <= 0.5;
   }
 
   function looksRaw(updateText, transcript) {
@@ -156,9 +185,14 @@
 
   function ensureReport(action, source) {
     if (!action || action.type !== "update_project") return;
-    const heard = norm(source || action.updateText || "");
-    if (looksRaw(action.updateText, heard)) action.updateText = polishReport(heard);
-    if (action.processNote && looksRaw(action.processNote, heard)) action.processNote = polishReport(action.processNote);
+    const heard = norm(source || "");
+    const basis = heard || norm(action.updateText || "");
+    if (looksRaw(action.updateText, heard) || (heard && !faithful(action.updateText, heard))) {
+      action.updateText = polishReport(basis);
+    }
+    if (action.processNote && (looksRaw(action.processNote, heard) || (heard && !faithful(action.processNote, heard)))) {
+      action.processNote = action.updateText;
+    }
   }
 
   function actionFrom(project, text) {
