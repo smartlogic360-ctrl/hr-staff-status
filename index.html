@@ -891,6 +891,11 @@
       function utf8ToBase64(value) {
         return btoa(unescape(encodeURIComponent(value)));
       }
+      function loopbackFetch(url, options) {
+        const init = Object.assign({ mode: "cors" }, options || {});
+        if (onGithubPages) init.targetAddressSpace = "loopback";
+        return fetch(url, init);
+      }
       async function publishViaGithub(token, payload) {
         const api = "https://api.github.com/repos/smartlogic360-ctrl/hr-staff-status/contents/data.json";
         const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
@@ -915,7 +920,7 @@
         state.savedAt = payload.savedAt;
         saveDraft();
         try {
-          const local = await fetch("http://127.0.0.1:8787/api/publish", {
+          const local = await loopbackFetch("http://127.0.0.1:8787/api/publish", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ state: payload })
@@ -927,7 +932,7 @@
         } catch (e) {}
         const token = document.getElementById("githubToken").value.trim();
         if (!token) {
-          showToast("انتشار انجام نشد. صفحه را از میانبر دسکتاپ باز کنید، یا توکن گیت‌هاب را ذخیره کنید.");
+          showToast("انتشار انجام نشد. اگر مرورگر اجازه اتصال به همین کامپیوتر را خواست، اجازه بده. اگر کامپیوتر خاموش است، توکن گیت‌هاب را ذخیره کن.");
           return;
         }
         try {
@@ -1218,7 +1223,7 @@
             : ["http://127.0.0.1:8787/api/interpret"];
           for (const url of urls) {
             try {
-              const res = await fetch(url, {
+              const res = await loopbackFetch(url, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
