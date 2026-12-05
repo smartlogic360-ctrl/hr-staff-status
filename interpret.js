@@ -72,6 +72,7 @@
     let tone = null;
     let needsManager = null;
     if (/لانچ شد|لانچ‌شده|تمام شد|بسته شد|کامل شد/.test(clean) && !/نشده|هنوز/.test(clean)) tone = "green";
+    else if (/بستام|بررسی\s+آقای|نظر\s+بستام|تایید\s+بستام|تأیید\s+بستام/.test(clean)) tone = "amber";
     else if (/منتظر مدیر|نظر مدیر|پلن مدیر|همسویی با مدیر|تصمیم مدیر|جلسه با مدیر|ابلاغ پلن/.test(clean) && !/برگزار شد/.test(clean)) {
       tone = "violet";
       needsManager = true;
@@ -82,7 +83,8 @@
     const explicit = clean.match(/وضعیت(?:ش|شو)?\s*(?:رو|را)?\s*(?:عوض کن(?:\s+به)?|بکن(?:\s+به)?|کن(?:\s+به)?|شد|بشه|به)\s+([^،.]{2,70})/);
     if (explicit) statusText = explicit[1].trim();
     else if (/دستورالعمل/.test(clean) && /منتظر|نشده|گیر|هنوز/.test(clean)) statusText = "منتظر انتشار دستورالعمل";
-    else if (tone === "green") statusText = "لانچ‌شده";
+    else if (tone === "green") statusText = "در حال اجرا";
+    else if (tone === "amber" && /بستام/.test(clean)) statusText = "گیرکرده";
     else if (tone === "violet") {
       const waiting = clean.match(/منتظر\s+([^،.]{3,48})/);
       statusText = waiting ? "منتظر " + waiting[1].trim() : "منتظر مدیر";
@@ -220,11 +222,26 @@
     return named ? canonicalStatus(named[1], "") : "";
   }
 
+  function statusFromNote(text) {
+    const inferred = infer(text);
+    if (inferred.tone !== "green" && inferred.tone !== "amber" && inferred.tone !== "violet") return null;
+    const fallback = inferred.tone === "violet" ? "منتظر مدیر" : (inferred.tone === "green" ? "در حال اجرا" : "گیرکرده");
+    return {
+      statusText: canonicalStatus(inferred.statusText || "", fallback),
+      tone: inferred.tone,
+      needsManager: inferred.tone === "violet"
+    };
+  }
+
   function actionFrom(project, text) {
     const clean = norm(text);
     const inferred = infer(clean);
     const spoken = spokenStatus(clean);
+    const fromNote = spoken ? null : statusFromNote(clean);
     const processName = mentionedProcess(project, clean);
+    const statusText = spoken || (fromNote ? fromNote.statusText : "");
+    const tone = spoken ? toneOfLabel(spoken, inferred.tone) : (fromNote ? fromNote.tone : "");
+    const needsManager = spoken ? /منتظر مدیر|نظر مدیر/.test(spoken) : !!(fromNote && fromNote.needsManager);
     return {
       type: "update_project",
       projectId: project.id,
@@ -232,12 +249,12 @@
       segment: clean,
       updateText: polishReport(clean),
       newProgress: inferred.progress,
-      newStatusText: spoken || "",
-      newStatusTone: spoken ? toneOfLabel(spoken, inferred.tone) : "",
+      newStatusText: statusText,
+      newStatusTone: tone,
       appendDone: null,
       newRemaining: inferred.remaining,
-      needsManager: spoken ? !!inferred.needsManager : false,
-      managerTag: spoken && inferred.needsManager ? "نیازمند نظر مدیر" : "",
+      needsManager: needsManager,
+      managerTag: needsManager ? "منتظر مدیر" : "",
       processName: processName || null,
       processNote: processName ? polishReport(clean) : null
     };
@@ -530,19 +547,25 @@
       if (action.processName && !action.processNote) action.processNote = action.updateText;
       const basis = action.segment || (actions.length === 1 ? text : (action.updateText || text));
       ensureReport(action, basis);
-      const inferred = infer(action.updateText || basis);
       const spoken = spokenStatus(basis);
+      const fromNote = spoken ? null : statusFromNote(action.updateText || basis);
       if (spoken) {
         action.newStatusText = spoken;
         action.newStatusTone = toneOfLabel(spoken, "");
         action.needsManager = /منتظر مدیر|نظر مدیر/.test(spoken);
         action.managerTag = action.needsManager ? "منتظر مدیر" : "";
+      } else if (fromNote) {
+        action.newStatusText = fromNote.statusText;
+        action.newStatusTone = fromNote.tone;
+        action.needsManager = fromNote.needsManager;
+        action.managerTag = fromNote.needsManager ? "منتظر مدیر" : "";
       } else {
         action.newStatusText = "";
         action.newStatusTone = "";
         action.needsManager = false;
         action.managerTag = "";
       }
+      const inferred = infer(action.updateText || basis);
       if (action.newProgress == null) action.newProgress = inferred.progress;
       if (!action.newRemaining) action.newRemaining = inferred.remaining;
     });

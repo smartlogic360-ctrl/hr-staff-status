@@ -357,7 +357,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261205b"></script>
+  <script src="interpret.js?v=20261205c"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -826,29 +826,37 @@
         const previousManagerTag = project.managerTag || "";
         const previousRemaining = project.remaining || "";
         const processItem = matchProcess(project, action.processName);
-        const previousProcess = processItem ? {
-          name: processItem.name,
-          status: processItem.status || "",
-          tone: processItem.tone || "",
-          note: processItem.note || ""
-        } : null;
+        const previousProcesses = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []).map((item) => ({
+          name: item.name,
+          status: item.status || "",
+          tone: item.tone || "",
+          note: item.note || ""
+        }));
         if (action.newProgress != null && action.newProgress !== "" && !Number.isNaN(Number(action.newProgress))) {
           project.progress = Math.max(0, Math.min(100, Math.round(Number(action.newProgress))));
         }
         if (action.newStatusText) project.statusText = action.newStatusText;
         if (["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0) project.statusTone = action.newStatusTone;
-        if (action.newRemaining && action.newRemaining !== action.updateText) project.remaining = action.newRemaining;
-        if (processItem) {
-          if (action.processNote || action.updateText) processItem.note = action.processNote || action.updateText;
-          if (action.newStatusText) processItem.status = action.newStatusText;
-          if (action.newStatusTone === "green" || action.newStatusTone === "blue" || action.newStatusTone === "amber" || action.newStatusTone === "violet") {
-            processItem.tone = action.newStatusTone;
-          }
-        }
-        if (action.needsManager === true) {
+        if (action.newStatusText || action.newStatusTone) {
+          project.needsManager = action.needsManager === true || action.newStatusTone === "violet";
+          project.managerTag = project.needsManager ? (action.managerTag || "منتظر مدیر") : "";
+        } else if (action.needsManager === true) {
           project.needsManager = true;
           project.managerTag = action.managerTag || "نیازمند نظر مدیر";
         }
+        if (action.newRemaining && action.newRemaining !== action.updateText) project.remaining = action.newRemaining;
+        const hasStatus = !!(action.newStatusText || ["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0);
+        const statusTargets = processItem
+          ? [processItem]
+          : (hasStatus ? [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []) : []);
+        statusTargets.forEach((item) => {
+          if (!item) return;
+          if (action.processNote || action.updateText) item.note = action.processNote || action.updateText;
+          if (action.newStatusText) item.status = action.newStatusText;
+          if (action.newStatusTone === "green" || action.newStatusTone === "blue" || action.newStatusTone === "amber" || action.newStatusTone === "violet") {
+            item.tone = action.newStatusTone;
+          }
+        });
         project.updates = project.updates || [];
         const updateId = "u_" + stamp;
         project.updates.unshift({
@@ -864,7 +872,7 @@
           previousNeedsManager: previousNeedsManager,
           previousManagerTag: previousManagerTag,
           previousRemaining: previousRemaining,
-          previousProcess: previousProcess
+          previousProcesses: previousProcesses
         });
         state.activityLog = state.activityLog || [];
         state.activityLog.unshift({
@@ -1424,14 +1432,16 @@
           found.project.managerTag = removed.previousManagerTag || "";
           if (removed.previousRemaining != null) found.project.remaining = removed.previousRemaining;
         }
-        if (removed.previousProcess) {
-          const item = matchProcess(found.project, removed.previousProcess.name);
-          if (item) {
-            item.status = removed.previousProcess.status;
-            item.tone = removed.previousProcess.tone;
-            if (removed.previousProcess.note) item.note = removed.previousProcess.note;
+        const snapshots = index === 0 ? (removed.previousProcesses || (removed.previousProcess ? [removed.previousProcess] : [])) : [];
+        if (snapshots.length) {
+          snapshots.forEach((snap) => {
+            const item = matchProcess(found.project, snap.name);
+            if (!item) return;
+            item.status = snap.status;
+            item.tone = snap.tone;
+            if (snap.note) item.note = snap.note;
             else delete item.note;
-          }
+          });
         } else {
           [].concat(found.project.processes || [], found.project.targetProcess ? [found.project.targetProcess] : []).forEach((item) => {
             if (item.note === removed.text) delete item.note;
