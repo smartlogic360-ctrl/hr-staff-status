@@ -220,7 +220,7 @@
     details { margin-top: 8px; color: var(--muted); font-size: 13px; }
     summary { cursor: pointer; }
     .mask {
-      position: fixed; inset: 0; background: rgba(31, 30, 28, .28);
+      position: fixed; inset: 0; z-index: 40; background: #ebe8e2;
       display: none; align-items: center; justify-content: center; padding: 20px;
     }
     .mask.open { display: flex; }
@@ -332,9 +332,9 @@
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
       <div class="dialog-scroll">
         <h2 id="voiceTitle">ثبت و پاک‌سازی یادداشت</h2>
-        <p class="hint">یادداشت درهم را بنویس یا ویس را ضبط کن. پردازش آن را دسته‌بندی و پاک می‌کند. اگر با پروژه موجود جور شود، همان پروژه به‌روز می‌شود و یک گزارش ثبت می‌شود. اگر نو باشد، تعریف پروژه جدید پیشنهاد می‌شود. عنوان و متن پاک‌شده را قبل از ثبت می‌توانی اصلاح کنی.</p>
+        <p class="hint">یک ویس یا یک متن می‌تواند چند پروژه باشد، قدیمی یا تازه. پردازش برای هر پروژه یک ردیف جدا می‌سازد و متن همان بخش را خلاصه می‌کند. عنوان و متن هر ردیف را می‌توانی عوض کنی، و ردیف اضافه را حذف کنی.</p>
         <label class="field-label" for="voiceText">یادداشت درهم</label>
-        <textarea id="voiceText" placeholder="مثلاً: قراردادها رو دوباره پیگیری کردم، گفتن سه روزه منتشر می‌شه ولی هنوز نشده"></textarea>
+        <textarea id="voiceText" placeholder="مثلاً: قراردادها هنوز منتشر نشده. جذب هم لانچ شد. یه پروژه جدید به اسم رفاهیات اضافه کن."></textarea>
         <p class="hint" id="recStatus">آماده ضبط</p>
         <audio id="recAudio" hidden controls></audio>
         <div class="row">
@@ -357,7 +357,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261205a"></script>
+  <script src="interpret.js?v=20261205b"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -708,7 +708,7 @@
         const text = field ? field.value.trim() : "";
         if (!project || !text) { showToast("متن گزارش خالی است."); return; }
         const now = getNowJalali();
-        const updateId = "u_" + Date.now();
+        const updateId = "u_" + stamp;
         project.updates = project.updates || [];
         project.updates.unshift({
           id: updateId,
@@ -753,8 +753,9 @@
           tone: toneOf(project)
         });
       }
-      function applyAction(action) {
+      function applyAction(action, salt) {
         const now = getNowJalali();
+        const stamp = String(Date.now()) + String(salt || 0);
         if (action.type === "create_project") {
           if (!String(action.name || "").trim()) return false;
           const processes = (Array.isArray(action.processes) ? action.processes : []).map((item) => ({
@@ -766,7 +767,7 @@
           })).filter((item) => item.name);
           const tone = ["green", "blue", "amber", "violet"].indexOf(action.statusTone) >= 0 ? action.statusTone : "blue";
           const project = {
-            id: "p" + Date.now(),
+            id: "p" + stamp,
             group: action.group === "cursor" || action.group === "ongoing" || action.group === "new" ? action.group : "new",
             name: String(action.name).trim(),
             platform: action.platform || "ماژول HR & Staff",
@@ -790,7 +791,7 @@
           state.projects.push(project);
           const report = String(action.done || "").trim();
           if (report) {
-            const updateId = "u_" + Date.now();
+            const updateId = "u_" + stamp;
             project.updates.unshift({
               id: updateId,
               date: now.shortDate,
@@ -806,7 +807,7 @@
           }
           state.activityLog = state.activityLog || [];
           state.activityLog.unshift({
-            id: "log_" + Date.now(),
+            id: "log_" + stamp,
             date: now.dateTime,
             source: "voice",
             actionType: "create_project",
@@ -849,7 +850,7 @@
           project.managerTag = action.managerTag || "نیازمند نظر مدیر";
         }
         project.updates = project.updates || [];
-        const updateId = "u_" + Date.now();
+        const updateId = "u_" + stamp;
         project.updates.unshift({
           id: updateId,
           date: now.shortDate,
@@ -867,7 +868,7 @@
         });
         state.activityLog = state.activityLog || [];
         state.activityLog.unshift({
-          id: "log_" + Date.now(),
+          id: "log_" + stamp,
           date: now.dateTime,
           source: "voice",
           actionType: "update_project",
@@ -1108,7 +1109,7 @@
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
           "- پروژه جدید را فقط با type=create_project برگردان و هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"گزارش کوتاه از همان حرف\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
-          "- فقط پروژه‌ای را برگردان که کاربر صریحاً درباره‌اش حرف زده. اگر یک پروژه گفته شد فقط یک action بده و وضعیت بقیه پروژه‌ها را از فهرست کپی نکن.",
+          "- اگر درباره چند پروژه حرف زد، برای هر پروژه یک action جدا بده. updateText یا done فقط خلاصه همان پروژه باشد، نه کل حرف. پروژه موجود update_project است و پروژه نو create_project. اگر یک پروژه گفته شد فقط یک action بده و وضعیت بقیه پروژه‌ها را از فهرست کپی نکن.",
           "- اگر پروژه مشخص نیست actions خالی باشد.",
           "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
           sourceLine
@@ -1243,27 +1244,33 @@
         }
         if (!preview.length) {
           const source = lastTranscript || document.getElementById("voiceText").value.trim();
-          if (source) preview = [actionFromText({}, source)];
+          if (source && window.HrInterpret) {
+            const built = window.HrInterpret.interpretLocally(source, state.projects);
+            preview = built.actions && built.actions.length ? built.actions.slice() : [actionFromText({}, source)];
+          } else if (source) preview = [actionFromText({}, source)];
         }
         if (!preview.length) {
           box.innerHTML = heard + '<p class="empty">یادداشتی برای دسته‌بندی پیدا نشد.</p>';
           document.getElementById("confirmRow").hidden = true;
           return;
         }
-        box.innerHTML = heard + preview.map((action, index) => {
+        const several = preview.length > 1
+          ? '<p class="hint">' + fa(preview.length) + " پروژه در این یادداشت بود. هر ردیف را جدا ببین. عنوان و خلاصه را اصلاح کن، و ردیفی را که نمی‌خواهی حذف کن.</p>"
+          : "";
+        box.innerHTML = heard + several + preview.map((action, index) => {
           const chosen = action.type === "create_project" ? "__new__" : (action.projectId || "");
           const category = '<label class="field-label" for="target-' + index + '">دسته‌بندی</label><select id="target-' + index + '" data-target="' + index + '"><option value="__new__"' + (chosen === "__new__" ? " selected" : "") + ">تعریف پروژه جدید</option>" + (state.projects || []).map((project) => '<option value="' + esc(project.id) + '"' + (project.id === chosen ? " selected" : "") + ">" + esc(project.name) + "</option>").join("") + "</select>";
           if (action.type === "create_project") {
             const procs = (action.processes || []).map((item, procIndex) =>
               '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال انجام") + "</select></li>"
             ).join("");
-            return '<article><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و متن پاک‌شده را اصلاح کن، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">متن پاک‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+            return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و متن پاک‌شده را اصلاح کن، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">متن پاک‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
           const name = action.renameTo || (project ? project.name : (action.projectName || ""));
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
           const statusLine = action.newStatusText ? '<p>وضعیت جدید: ' + esc(action.newStatusText) + (action.newProgress != null && action.newProgress !== "" ? " · " + fa(action.newProgress) + "٪" : "") + "</p>" : '<p class="hint">وضعیت فعلی می‌ماند. بعد از بررسی، خودت از فهرست عوضش کن.</p>';
-          return '<article><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین پروژه به‌روز می‌شود و متن پاک‌شده به‌عنوان گزارش ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">متن پاک‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین پروژه به‌روز می‌شود و متن پاک‌شده به‌عنوان گزارش ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">متن پاک‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
@@ -1390,7 +1397,7 @@
         }).filter((action) => action.type === "create_project" ? String(action.name || "").trim() : String(action.updateText || "").trim());
         if (!preview.length && sourceText) preview = [actionFromText({}, sourceText)];
         let applied = 0;
-        preview.forEach((action) => { if (applyAction(action)) applied += 1; });
+        preview.forEach((action, index) => { if (applyAction(action, index + 1)) applied += 1; });
         if (!applied && sourceText && applyAction(actionFromText({}, sourceText))) applied = 1;
         if (!applied) { showToast("چیزی برای ثبت پیدا نشد."); return; }
         saveDraft();

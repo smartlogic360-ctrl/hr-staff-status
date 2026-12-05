@@ -229,6 +229,7 @@
       type: "update_project",
       projectId: project.id,
       projectName: project.name,
+      segment: clean,
       updateText: polishReport(clean),
       newProgress: inferred.progress,
       newStatusText: spoken || "",
@@ -405,8 +406,11 @@
     if (report && report !== "پروژه با ویس ثبت شد.") created.done = report;
     if (action.needsManager != null) created.needsManager = !!action.needsManager;
     if (action.managerTag) created.managerTag = action.managerTag;
-    const processes = asProcessList(action.processes || action.subprocesses);
-    if (processes.length) created.processes = processes;
+    if (Array.isArray(action.processes)) created.processes = asProcessList(action.processes);
+    else {
+      const processes = asProcessList(action.subprocesses);
+      if (processes.length) created.processes = processes;
+    }
     if (created.name === "پروژه جدید" && !(action.name || action.projectName || action.title)) created.name = fallbackName(action.updateText || action.done || text);
     return created;
   }
@@ -428,10 +432,18 @@
     });
     if (!creates.length && wantsNewProject(text)) {
       const created = blankCreate(text);
-      if (created.name) creates.push(created);
+      const named = created.name && !knownProject({ projectName: created.name }, projects) && created.name !== "پروژه جدید";
+      if (created.name && (!updates.length || named)) creates.push(created);
     }
-    if (creates.length) return creates;
-    return limitToSpoken(updates, text, projects);
+    const seenName = {};
+    const keptCreates = [];
+    creates.forEach((action) => {
+      const key = norm(action.name);
+      if (!key || seenName[key]) return;
+      seenName[key] = true;
+      keptCreates.push(action);
+    });
+    return limitToSpoken(updates, text, projects).concat(keptCreates);
   }
 
   function interpretLocally(raw, projects) {
@@ -439,7 +451,7 @@
     const list = Array.isArray(projects) ? projects : [];
     const actions = [];
     let rest = text;
-    const createRe = /(?:یک|یه)\s+پروژه(?:\s+جدید)?(?:\s+هم)?\s*(?:رو\s+)?(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان)?\s+(.+?)\s*(?:رو|را)?\s*(?:اضافه کن|اضافه بکن|بساز|تعریف کن|ایجاد کن)(?=$|[\s،؛.\n])/gi;
+    const createRe = /(?:یک|یه)\s+پروژه(?:\s+جدید)?(?:\s+هم)?\s*(?:رو\s+)?(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان)?\s+(.+?)\s*(?:رو|را)?\s*(?:اضافه کن|اضافه بکن|بساز|تعریف کن|ایجاد کن)(?:\s+با\s+(?:فرآیند|زیر\s*شاخه)[^.]*)?(?=$|[.،؛\n])/gi;
     rest = rest.replace(createRe, (full, name) => {
       const cleanName = norm(name).replace(/^(یک|یه|پروژه)\s+/g, "").trim();
       if (cleanName.length < 2) return " ";
@@ -453,11 +465,12 @@
         statusText: "در حال انجام",
         statusTone: "blue",
         progress: 0,
-        done: "پروژه با ویس ثبت شد.",
+        done: polishReport(full),
+        segment: norm(full),
         remaining: "",
+        processes: guessProcesses(full),
         needsManager: /مدیر/.test(full),
         managerTag: /مدیر/.test(full) ? "نیازمند نظر مدیر" : "",
-        processes: []
       });
       return " ";
     });
@@ -477,51 +490,22 @@
     return { transcript: text, actions: finalizeActions(actions, text, list), engine: "local" };
   }
 
-  function focusProjectId(text, projects) {
-    const clean = norm(text);
-    const marked = clean.match(/(?:صرف|فقط|تنها)\s+(?:در خصوص\s+|راجع به\s+|درباره\s+)?(?:پروژه\s+)?([^،.]{2,50})/);
-    const about = clean.match(/(?:در خصوص|راجع به|درباره)\s+(?:پروژه\s+)?([^،.]{2,50})/);
-    const phrase = ((marked || about || [])[1] || "").trim();
-    if (!phrase) return "";
-    let best = null;
-    (projects || []).forEach((project) => {
-      aliasesFor(project).forEach((alias) => {
-        if (phrase.indexOf(alias) >= 0 && (!best || alias.length > best.len)) best = { id: project.id, len: alias.length };
-      });
-    });
-    return best ? best.id : "";
-  }
-
-  function spokenProjectIds(text, projects) {
-    const focus = focusProjectId(text, projects);
-    if (focus) return [focus];
+  function idsInText(text, projects) {
     const ids = [];
     findHits(text, projects).forEach((hit) => {
       if (ids.indexOf(hit.project.id) < 0) ids.push(hit.project.id);
     });
-    if (ids.length <= 1) return ids;
-    if (ids.length >= 4) {
-      const explicit = [];
-      (projects || []).forEach((project) => {
-        aliasesFor(project).forEach((alias) => {
-          if (alias.length < 4) return;
-          const at = norm(text).indexOf("پروژه " + alias);
-          if (at >= 0) explicit.push({ id: project.id, len: alias.length });
-        });
-      });
-      const unique = [];
-      explicit.sort((a, b) => b.len - a.len).forEach((item) => {
-        if (unique.indexOf(item.id) < 0) unique.push(item.id);
-      });
-      if (unique.length === 1) return unique;
-    }
-    const scored = ids.map((id) => {
-      const project = (projects || []).find((item) => item.id === id);
-      const best = aliasesFor(project).reduce((max, alias) => (norm(text).indexOf(alias) >= 0 ? Math.max(max, alias.length) : max), 0);
-      return { id: id, best: best };
-    }).sort((a, b) => b.best - a.best);
-    if (scored[0].best >= scored[1].best + 4 && scored[0].best >= 6) return [scored[0].id];
     return ids;
+  }
+
+  function spokenProjectIds(text, projects) {
+    const clean = norm(text);
+    const marked = clean.match(/(?:صرف|فقط|تنها)\s+(?:در خصوص\s+|راجع به\s+|درباره\s+)?(?:پروژه\s+)?([^.]{2,80})/);
+    if (marked) {
+      const only = idsInText(marked[1], projects);
+      if (only.length) return only;
+    }
+    return idsInText(clean, projects);
   }
 
   function limitToSpoken(actions, text, projects) {
@@ -544,9 +528,10 @@
         if (processName) action.processName = processName;
       }
       if (action.processName && !action.processNote) action.processNote = action.updateText;
-      ensureReport(action, text);
-      const inferred = infer(action.updateText || text);
-      const spoken = spokenStatus(text);
+      const basis = action.segment || (actions.length === 1 ? text : (action.updateText || text));
+      ensureReport(action, basis);
+      const inferred = infer(action.updateText || basis);
+      const spoken = spokenStatus(basis);
       if (spoken) {
         action.newStatusText = spoken;
         action.newStatusTone = toneOfLabel(spoken, "");
@@ -566,42 +551,50 @@
 
   function chooseResult(geminiResult, text, projects) {
     const local = interpretLocally(text, projects);
-    if (wantsNewProject(text)) {
-      const source = geminiResult && Array.isArray(geminiResult.actions) && geminiResult.actions.length ? geminiResult.actions : local.actions;
-      return {
-        transcript: (geminiResult && geminiResult.transcript) || text,
-        actions: finalizeActions(source, text, projects),
-        engine: (geminiResult && geminiResult.engine) || "local"
-      };
-    }
-    const localUpdates = (local.actions || []).filter((action) => action.type === "update_project");
-    if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) {
-      local.actions.forEach((action) => ensureReport(action, text));
-      local.actions = limitToSpoken(local.actions, text, projects);
-      return local;
-    }
+    (local.actions || []).forEach((action) => ensureReport(action, action.segment || action.updateText || ""));
+    if (!geminiResult || !Array.isArray(geminiResult.actions) || !geminiResult.actions.length) return local;
     const repaired = repairResult(geminiResult, text, projects);
-    if (localUpdates.length === 1) {
-      const gemUpdates = repaired.actions.filter((action) => action.type === "update_project");
-      if (gemUpdates.length !== 1 || gemUpdates[0].projectId !== localUpdates[0].projectId) {
-        local.actions.forEach((action) => ensureReport(action, text));
-        local.actions = limitToSpoken(local.actions, text, projects);
-        return local;
+    const gemActions = finalizeActions(repaired.actions, text, projects);
+    const spoken = spokenProjectIds(text, projects);
+    const merged = [];
+    const seenUpdate = {};
+    const seenCreate = {};
+    function take(action) {
+      if (!action) return;
+      if (action.type === "update_project") {
+        if (!action.projectId || seenUpdate[action.projectId]) return;
+        if (spoken.length && spoken.indexOf(action.projectId) < 0) return;
+        seenUpdate[action.projectId] = true;
+        ensureReport(action, action.segment || action.updateText || "");
+        merged.push(action);
+        return;
       }
-      if (!gemUpdates[0].newStatusText) gemUpdates[0].newStatusText = localUpdates[0].newStatusText;
-      if (!gemUpdates[0].newStatusTone) gemUpdates[0].newStatusTone = localUpdates[0].newStatusTone;
-      if (gemUpdates[0].newProgress == null) gemUpdates[0].newProgress = localUpdates[0].newProgress;
-      if (!gemUpdates[0].newRemaining) gemUpdates[0].newRemaining = localUpdates[0].newRemaining;
-      if (!gemUpdates[0].processName && localUpdates[0].processName) {
-        gemUpdates[0].processName = localUpdates[0].processName;
-        gemUpdates[0].processNote = gemUpdates[0].processNote || gemUpdates[0].updateText;
-      }
-      ensureReport(gemUpdates[0], text);
-    } else {
-      repaired.actions.forEach((action) => ensureReport(action, text));
+      if (action.type !== "create_project") return;
+      const key = norm(action.name || "");
+      if (!key || seenCreate[key]) return;
+      seenCreate[key] = true;
+      merged.push(action);
     }
-    repaired.actions = finalizeActions(repaired.actions, text, projects);
-    return repaired;
+    (local.actions || []).forEach((action) => {
+      if (action.type !== "update_project") {
+        take(action);
+        return;
+      }
+      const gem = gemActions.find((item) => item.type === "update_project" && item.projectId === action.projectId);
+      if (gem && gem.updateText && action.segment && faithful(gem.updateText, action.segment)) action.updateText = gem.updateText;
+      take(action);
+    });
+    gemActions.forEach((action) => {
+      if (action.type === "update_project" && spoken.length && spoken.indexOf(action.projectId) < 0) return;
+      if (action.type === "update_project" && !spoken.length && gemActions.filter((item) => item.type === "update_project").length > 2) return;
+      take(action);
+    });
+    if (!merged.length) return local;
+    return {
+      transcript: (geminiResult && geminiResult.transcript) || local.transcript || text,
+      actions: merged,
+      engine: (geminiResult && geminiResult.engine) || "local"
+    };
   }
 
   return { interpretLocally, repairResult, chooseResult, polishReport, norm };
