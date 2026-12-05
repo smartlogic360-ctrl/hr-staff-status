@@ -45,8 +45,16 @@
     button { cursor: pointer; }
     a { color: var(--flow); }
     .wrap { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 22px; }
-    .manager { flex: 1 0 100%; margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 18px; }
+    .identity { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 10px; }
+    .person {
+      display: flex; flex-direction: column; gap: 2px; min-width: 180px;
+      padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff;
+    }
+    .person .role { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .person strong { font-size: 18px; font-weight: 700; line-height: 1.4; }
+    .person.director { min-width: 240px; background: var(--ink); border-color: var(--ink); color: #fff; }
+    .person.director .role { color: #d9d4cc; }
     .eyebrow { margin: 0 0 4px; color: var(--muted); font-size: 13px; }
     h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; }
     .sub { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
@@ -67,7 +75,14 @@
     .btn:hover { border-color: #cfcabe; }
     .btn.primary:hover { background: #333; }
     .url { direction: ltr; font-size: 12px; color: var(--muted); }
-    .signals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; align-items: stretch; }
+    .status-band {
+      margin: 0 0 22px; padding: 16px 16px 14px; background: #fff;
+      border: 1px solid var(--line); border-radius: 18px;
+    }
+    .band-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
+    .band-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .band-note { margin: 0; color: var(--muted); font-size: 13px; }
+    .signals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: stretch; }
     .signal, .panel, .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -75,15 +90,33 @@
       box-shadow: 0 1px 2px rgba(31, 30, 28, .04);
     }
     [hidden] { display: none !important; }
-    .signal { padding: 14px 16px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-height: 132px; }
-    .signal-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-    .signal b { font-size: 22px; line-height: 1; font-weight: 700; }
-    .signal span { color: var(--muted); font-size: 13px; }
-    .signal-links { display: flex; flex-direction: column; gap: 2px; min-height: 56px; max-height: 132px; overflow: auto; }
+    .signal { padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 168px; overflow: hidden; }
+    .signal.ok { background: var(--ok-bg); border-color: #b7e4c7; }
+    .signal.flow { background: var(--flow-bg); border-color: #c5d7f5; }
+    .signal.stuck { background: var(--stuck-bg); border-color: #f0d7a8; }
+    .signal.wait { background: var(--wait-bg); border-color: #ddd0f5; }
+    .signal-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 8px; }
+    .signal-label { font-size: 14px; font-weight: 700; line-height: 1.4; }
+    .signal.ok .signal-label { color: var(--ok); }
+    .signal.flow .signal-label { color: var(--flow); }
+    .signal.stuck .signal-label { color: var(--stuck); }
+    .signal.wait .signal-label { color: var(--wait); }
+    .signal-count { display: flex; align-items: baseline; gap: 4px; }
+    .signal b { font-size: 28px; line-height: 1; font-weight: 700; color: var(--ink); }
+    .signal-unit { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .signal-links {
+      display: flex; flex-direction: column; gap: 0; flex: 1;
+      margin: 0 8px 8px; padding: 4px; border-radius: 10px;
+      background: rgba(255, 255, 255, .82);
+    }
     .signal-links a, a.item { color: inherit; text-decoration: none; }
-    .signal-links a { border-radius: 8px; padding: 2px 6px; font-size: 12px; }
+    .signal-links a {
+      border-radius: 8px; padding: 7px 8px; font-size: 13px; font-weight: 600; line-height: 1.45;
+      border-bottom: 1px solid rgba(31, 30, 28, .06);
+    }
+    .signal-links a:last-child { border-bottom: 0; }
     .signal-links a:hover, a.item:hover { background: #f3f2ee; }
-    .signal-empty { margin: 0; color: var(--muted); font-size: 12px; }
+    .signal-empty { margin: 0 8px 8px; padding: 8px; color: var(--muted); font-size: 13px; background: rgba(255, 255, 255, .82); border-radius: 10px; }
     a.item { display: block; border-radius: 10px; padding: 10px 8px; border-top: 0; border-bottom: 1px solid var(--line); }
     a.item:last-child { border-bottom: 0; }
     .signal i { display: inline-block; width: 8px; height: 8px; border-radius: 99px; margin-left: 6px; }
@@ -91,7 +124,7 @@
     .flow i, .fill.flow { background: var(--flow); }
     .stuck i, .fill.stuck { background: var(--stuck); }
     .wait i, .fill.wait { background: var(--wait); }
-    .mix { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: #eee; margin: 0 0 16px; }
+    .mix { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: #eeeae4; margin: 0 0 12px; }
     .mix span { display: block; height: 100%; }
     .split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 16px; align-items: start; }
     .panel { padding: 16px 18px 14px; }
@@ -219,6 +252,11 @@
       padding: 8px 10px; background: #fff; color: var(--ink);
     }
     .preview ol { margin: 8px 0 0; }
+    .kind { display: inline-block; margin: 0 0 6px; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+    .kind.match { background: var(--flow-bg); color: var(--flow); }
+    .kind.new { background: var(--stuck-bg); color: var(--stuck); }
+    .field-label { display: block; margin: 10px 0 0; font-size: 12px; font-weight: 700; color: var(--muted); }
+    #voiceText { min-height: 88px; margin-bottom: 8px; }
     details.settings { margin-top: 12px; }
     .toast {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -227,9 +265,14 @@
     }
     .toast.show { display: block; }
     html.share .admin-only { display: none !important; }
+    @media (max-width: 980px) {
+      .signals { grid-template-columns: 1fr 1fr; }
+      .band-head { flex-wrap: wrap; }
+    }
     @media (max-width: 800px) {
       header, .who { text-align: right; }
       header, .signals, .split, .cards { display: grid; grid-template-columns: 1fr; }
+      .identity { display: grid; grid-template-columns: 1fr; }
       .actions { justify-content: flex-start; }
       .card-top { flex-direction: column; align-items: stretch; }
       .status-select { max-width: 100%; }
@@ -249,24 +292,38 @@
 <body>
   <div class="wrap">
     <header>
-      <p class="manager" id="managerLine"></p>
+      <div class="identity" aria-label="افراد">
+        <div class="person director">
+          <span class="role" id="managerRole">مدیر ارشد تکنولوژی</span>
+          <strong id="managerName">محمد بستام</strong>
+        </div>
+        <div class="person">
+          <span class="role">تهیه‌کننده</span>
+          <strong id="credit"></strong>
+        </div>
+      </div>
       <div>
         <p class="eyebrow" id="scope"></p>
         <h1>وضعیت پروژه‌ها</h1>
         <p class="sub" id="subtitle"></p>
       </div>
       <div class="who">
-        <p class="credit" id="credit"></p>
         <p class="today" id="today"></p>
         <div class="actions">
-          <button class="btn primary admin-only" id="voiceBtn" type="button">ثبت با ویس</button>
+          <button class="btn primary admin-only" id="voiceBtn" type="button">ثبت یادداشت</button>
           <button class="btn admin-only" id="publishBtn" type="button">انتشار برای مدیر</button>
           <a class="quiet url admin-only" id="managerLink" href="https://smartlogic360-ctrl.github.io/hr-staff-status/" target="_blank" rel="noopener">smartlogic360-ctrl.github.io/hr-staff-status</a>
         </div>
       </div>
     </header>
-    <div class="mix" id="mix" aria-hidden="true"></div>
-    <section class="signals" id="signals"></section>
+    <section class="status-band" aria-label="خلاصه چهار وضعیت">
+      <div class="band-head">
+        <h2>خلاصه وضعیت</h2>
+        <p class="band-note">چهار بخش جدا. روی هر نام بزن تا به همان پروژه بروی.</p>
+      </div>
+      <div class="mix" id="mix" aria-hidden="true"></div>
+      <div class="signals" id="signals"></div>
+    </section>
     <section class="panel" id="chart"></section>
     <section class="projects" id="projects"></section>
   </div>
@@ -274,8 +331,10 @@
   <div class="mask admin-only" id="mask">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="voiceTitle">
       <div class="dialog-scroll">
-        <h2 id="voiceTitle">ثبت وضعیت با ویس</h2>
-        <p class="hint">اول ضبط کن. پردازش فقط همان پروژه‌ای را که درباره‌اش حرف زدی به‌روز می‌کند و متن را به یک گزارش کوتاه تبدیل می‌کند. مورد اضافی را حذف کن یا متنش را همین‌جا اصلاح کن.</p>
+        <h2 id="voiceTitle">ثبت و پاک‌سازی یادداشت</h2>
+        <p class="hint">یادداشت درهم را بنویس یا ویس را ضبط کن. پردازش آن را دسته‌بندی و پاک می‌کند. اگر با پروژه موجود جور شود، همان پروژه به‌روز می‌شود و یک گزارش ثبت می‌شود. اگر نو باشد، تعریف پروژه جدید پیشنهاد می‌شود. عنوان و متن پاک‌شده را قبل از ثبت می‌توانی اصلاح کنی.</p>
+        <label class="field-label" for="voiceText">یادداشت درهم</label>
+        <textarea id="voiceText" placeholder="مثلاً: قراردادها رو دوباره پیگیری کردم، گفتن سه روزه منتشر می‌شه ولی هنوز نشده"></textarea>
         <p class="hint" id="recStatus">آماده ضبط</p>
         <audio id="recAudio" hidden controls></audio>
         <div class="row">
@@ -287,19 +346,18 @@
         <details class="settings">
           <summary>کلیدها، فقط روی همین مرورگر</summary>
           <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
-          <textarea id="voiceText" placeholder="اگر میکروفون نبود، اینجا بنویس." style="margin-bottom:8px"></textarea>
           <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
           <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
         </details>
       </div>
       <div class="dialog-foot" id="confirmRow" hidden>
-        <button class="btn primary" id="confirmBtn" type="button">ثبت و انتشار</button>
+        <button class="btn primary" id="confirmBtn" type="button">ثبت روی داشبورد</button>
         <button class="btn" id="cancelBtn" type="button">انصراف</button>
       </div>
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261130h"></script>
+  <script src="interpret.js?v=20261205a"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -493,7 +551,8 @@
         const workload = countUnits();
         document.getElementById("scope").textContent = meta.scope || "";
         document.getElementById("subtitle").textContent = "";
-        document.getElementById("managerLine").textContent = (meta.managerRole || "مدیر ارشد تکنولوژی") + ": " + (meta.managerName || "محمد بستام");
+        document.getElementById("managerRole").textContent = meta.managerRole || "مدیر ارشد تکنولوژی";
+        document.getElementById("managerName").textContent = meta.managerName || "محمد بستام";
         document.getElementById("credit").textContent = String(meta.presenterName || "آرمین شریفیان").split("·")[0].replace(/برای\s+.+$/, "").trim();
         document.getElementById("today").textContent = now.longDate;
         document.getElementById("managerLink").href = PUBLIC_STATUS_URL;
@@ -505,7 +564,7 @@
           return width ? '<span class="' + item.id + '" style="width:' + width + '%"></span>' : "";
         }).join("");
         document.getElementById("signals").innerHTML = SIGNALS.map((item) =>
-          '<article class="signal ' + item.id + '"><div class="signal-top"><b>' + fa(counts[item.id]) + '</b><span><i></i>' + item.label + "</span></div>" + signalLinks(item.id) + "</article>"
+          '<article class="signal ' + item.id + '"><div class="signal-top"><span class="signal-label"><i></i>' + item.label + '</span><div class="signal-count"><b>' + fa(counts[item.id]) + '</b><span class="signal-unit">مورد</span></div></div>' + signalLinks(item.id) + "</article>"
         ).join("");
 
         const bars = state.projects.map((project) => {
@@ -759,6 +818,7 @@
         }
         const project = findProject(action);
         if (!project) return false;
+        if (action.renameTo && String(action.renameTo).trim()) project.name = String(action.renameTo).trim();
         const previousStatusText = project.statusText;
         const previousStatusTone = project.statusTone;
         const previousNeedsManager = !!project.needsManager;
@@ -1186,27 +1246,70 @@
           if (source) preview = [actionFromText({}, source)];
         }
         if (!preview.length) {
-          box.innerHTML = heard + '<p class="empty">متنی برای ساخت پروژه پیدا نشد.</p>';
+          box.innerHTML = heard + '<p class="empty">یادداشتی برای دسته‌بندی پیدا نشد.</p>';
           document.getElementById("confirmRow").hidden = true;
           return;
         }
         box.innerHTML = heard + preview.map((action, index) => {
+          const chosen = action.type === "create_project" ? "__new__" : (action.projectId || "");
+          const category = '<label class="field-label" for="target-' + index + '">دسته‌بندی</label><select id="target-' + index + '" data-target="' + index + '"><option value="__new__"' + (chosen === "__new__" ? " selected" : "") + ">تعریف پروژه جدید</option>" + (state.projects || []).map((project) => '<option value="' + esc(project.id) + '"' + (project.id === chosen ? " selected" : "") + ">" + esc(project.name) + "</option>").join("") + "</select>";
           if (action.type === "create_project") {
             const procs = (action.processes || []).map((item, procIndex) =>
               '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال انجام") + "</select></li>"
             ).join("");
-            return '<article><strong>پروژه جدید</strong><input type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در ویس نبود.</p>') + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+            return '<article><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و متن پاک‌شده را اصلاح کن، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">متن پاک‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
-          const name = project ? project.name : (action.projectName || "پروژه نامشخص");
+          const name = action.renameTo || (project ? project.name : (action.projectName || ""));
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
           const statusLine = action.newStatusText ? '<p>وضعیت جدید: ' + esc(action.newStatusText) + (action.newProgress != null && action.newProgress !== "" ? " · " + fa(action.newProgress) + "٪" : "") + "</p>" : '<p class="hint">وضعیت فعلی می‌ماند. بعد از بررسی، خودت از فهرست عوضش کن.</p>';
-          return '<article><strong>' + esc(name) + "</strong>" + where + '<p class="hint">متن گزارش — همین‌جا اصلاح کن</p><textarea class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini" type="button" data-focus="' + index + '">ویرایش</button><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          return '<article><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین پروژه به‌روز می‌شود و متن پاک‌شده به‌عنوان گزارش ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">متن پاک‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
+      function retargetPreview(select) {
+        const index = Number(select.getAttribute("data-target"));
+        const action = preview[index];
+        if (!action) return;
+        const reportField = document.querySelector('#preview textarea[data-report="' + index + '"]');
+        const createField = document.querySelector('#preview textarea[data-create-report="' + index + '"]');
+        const text = (reportField || createField ? (reportField || createField).value : String(action.updateText || action.done || "")).trim();
+        const titleField = document.querySelector('#preview [data-create-name="' + index + '"]') || document.querySelector('#preview [data-update-name="' + index + '"]');
+        const title = titleField ? titleField.value.trim() : "";
+        if (select.value === "__new__") {
+          const created = actionFromText({
+            type: "create_project",
+            name: action.type === "create_project" ? (title || action.name) : "",
+            done: text,
+            updateText: text,
+            processes: action.type === "create_project" ? action.processes : []
+          }, text);
+          if (text) created.done = text;
+          preview[index] = created;
+        } else {
+          const project = (state.projects || []).find((item) => item.id === select.value);
+          if (!project) return;
+          preview[index] = {
+            type: "update_project",
+            projectId: project.id,
+            projectName: project.name,
+            renameTo: project.name,
+            updateText: text,
+            newStatusText: action.type === "update_project" && action.projectId === project.id ? (action.newStatusText || "") : "",
+            newStatusTone: action.type === "update_project" && action.projectId === project.id ? (action.newStatusTone || "") : "",
+            newProgress: action.type === "update_project" && action.projectId === project.id ? action.newProgress : null,
+            newRemaining: action.newRemaining || action.remaining || null,
+            needsManager: false,
+            managerTag: "",
+            processName: action.type === "update_project" && action.projectId === project.id ? (action.processName || null) : null,
+            processNote: action.type === "update_project" && action.projectId === project.id && action.processName ? text : null
+          };
+        }
+        paintPreview("");
+      }
       function actionFromText(action, text) {
         const source = String(text || (action && (action.updateText || action.done)) || "").trim();
+        const cleaned = window.HrInterpret ? window.HrInterpret.polishReport(source) : source;
         const built = window.HrInterpret ? window.HrInterpret.interpretLocally(source, state.projects) : { actions: [] };
         const actions = built.actions || [];
         if ((!action || !action.type) && actions.length === 1 && actions[0].type === "update_project") return actions[0];
@@ -1221,7 +1324,7 @@
           statusTone: (action && (action.statusTone || action.newStatusTone)) || sample.statusTone || "blue",
           progress: action && action.progress != null ? action.progress : (action && action.newProgress != null ? action.newProgress : (sample.progress || 0)),
           remaining: (action && (action.remaining || action.newRemaining)) || sample.remaining || "",
-          done: (action && (action.done || action.updateText)) || sample.done || source,
+          done: (action && (action.done || action.updateText)) || sample.done || cleaned || source,
           processes: processes,
           needsManager: action && action.needsManager != null ? !!action.needsManager : !!sample.needsManager,
           managerTag: (action && action.managerTag) || sample.managerTag || ""
@@ -1231,6 +1334,14 @@
         document.querySelectorAll("#preview [data-create-name]").forEach((field) => {
           const index = Number(field.getAttribute("data-create-name"));
           if (preview[index]) preview[index].name = field.value.trim();
+        });
+        document.querySelectorAll("#preview [data-update-name]").forEach((field) => {
+          const index = Number(field.getAttribute("data-update-name"));
+          if (!preview[index]) return;
+          const next = field.value.trim();
+          if (!next) return;
+          preview[index].renameTo = next;
+          preview[index].projectName = next;
         });
         document.querySelectorAll("#preview [data-create-status]").forEach((field) => {
           const index = Number(field.getAttribute("data-create-status"));
@@ -1385,6 +1496,11 @@
         paintPreview("");
       });
       document.addEventListener("change", (event) => {
+        const targetPick = event.target.closest("[data-target]");
+        if (targetPick && targetPick.closest("#preview")) {
+          retargetPreview(targetPick);
+          return;
+        }
         const projectPick = event.target.closest("[data-project-status]");
         if (projectPick) {
           const project = (state.projects || []).find((item) => item.id === projectPick.getAttribute("data-project-status"));

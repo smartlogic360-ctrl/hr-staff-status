@@ -120,20 +120,35 @@
       .replace(/من\s+(?:می\s*خوام|میخوام)\s+(?:یه\s+|یک\s+)?(?:آپدیت|گزارش)\s+(?:بدم|بگم|کنم)\s*/g, "")
       .replace(/(?:یه|یک)\s+آپدیتی?\s+(?:بدم|بگم|کنم)\s*/g, "")
       .replace(/(?:در خصوص|راجع به|درباره)\s+(?:یکی از\s+)?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/(^|[\s،])(?:در خصوص|راجع به|درباره)\s+پروژه\s+\S+\s*/g, "$1")
       .replace(/(?:صرف|فقط|تنها)\s+پروژه\s+/g, "")
       .replace(/دوباره\s+مجدداً?\s+پیگیری کردم|مجدداً?\s+پیگیری کردم|دوباره\s+پیگیری کردم/g, "پیگیری مجدد انجام شد")
       .replace(/از اون طرف/g, "")
-      .replace(/گفتن که/g, "اعلام شد")
+      .replace(/گفتن که/g, "اعلام شد که")
+      .replace(/گفتن/g, "اعلام شد")
       .replace(/منتشر می\s*شه/g, "منتشر می‌شود")
       .replace(/نمی\s*شه/g, "نمی‌شود")
       .replace(/می\s*شه/g, "می‌شود")
       .replace(/الان هم از اون سه روز هم گذشته ولی/g, "مهلت سه روزه گذشته است اما")
       .replace(/از اون سه روز هم گذشته/g, "مهلت سه روزه گذشته است")
       .replace(/ولی /g, "اما ")
+      .replace(/دیگه/g, "دیگر")
+      .replace(/اعلام شد تا /g, "اعلام شد که تا ")
+      .replace(/اما مهلت سه روزه گذشته است اما/g, "اما مهلت سه روزه گذشته است و")
+      .replace(/هنوز نشده/g, "هنوز انجام نشده است")
+      .replace(/پیگیری مجدد انجام شد\s+اعلام شد/g, "پیگیری مجدد انجام شد و اعلام شد")
       .replace(/(^|[\s،])من\s+/g, "$1")
       .replace(/\s+/g, " ")
       .replace(/^[،\s]+/, "")
       .trim();
+    if (wantsNewProject(text)) {
+      s = s
+        .replace(/^(?:یه|یک)\s+پروژه(?:\s+جدید)?\s*(?:رو\s+|را\s+)?(?:به\s+اسم|به\s+نام|با\s+نام|تحت\s+عنوان)\s+/g, "پروژه ")
+        .replace(/\s+(?:(?:رو|را)\s+)?(?:اضافه کن|اضافه بکن|بساز|تعریف کن|ایجاد کن|ثبت کن)(?=\s|[.،:]|$)/g, " تعریف شد")
+        .replace(/\s+با\s+(?=فرآیند)/g, ". شامل ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
     const sentences = s.split(/(?<=[.؟!])\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
     const pool = sentences.length ? sentences : [s];
     s = pool.slice(0, 4).join(" ").replace(/\s+/g, " ").trim();
@@ -307,7 +322,7 @@
       const name = cleanProcessName(value);
       if (name && found.indexOf(name) < 0) found.push(name);
     };
-    const named = /فرآیند\s+(?!ها\b|های\b)([^،.:]{2,40})/g;
+    const named = /فرآیند\s+(?!ها\b|های\b)(.+?)(?=(?:\s+و\s+)?فرآیند\s+|[،.:]|$)/g;
     let match;
     while ((match = named.exec(s))) add(match[1]);
     if (!found.length) {
@@ -386,7 +401,8 @@
     const progress = action.progress != null ? action.progress : action.newProgress;
     if (progress != null && progress !== "" && !Number.isNaN(Number(progress))) created.progress = Number(progress);
     if (action.remaining || action.newRemaining) created.remaining = action.remaining || action.newRemaining;
-    if (action.done || action.updateText) created.done = action.done || action.updateText;
+    const report = String(action.done || action.updateText || "").trim();
+    if (report && report !== "پروژه با ویس ثبت شد.") created.done = report;
     if (action.needsManager != null) created.needsManager = !!action.needsManager;
     if (action.managerTag) created.managerTag = action.managerTag;
     const processes = asProcessList(action.processes || action.subprocesses);
@@ -434,7 +450,7 @@
         group: cursor ? "cursor" : "new",
         name: cleanName,
         platform: cursor ? "Cursor" : hamra ? "سامانه همرا (بیزاجی)" : "ماژول HR & Staff",
-        statusText: "تازه‌تعریف‌شده",
+        statusText: "در حال انجام",
         statusTone: "blue",
         progress: 0,
         done: "پروژه با ویس ثبت شد.",
