@@ -8,7 +8,7 @@
     p2: ["خروج پرسنل", "تسویه حساب", "تسویه", "استعفا", "قطع همکاری", "خروج اضطراری"],
     p3: ["اتوماسیون اداری", "دبیرخانه", "اتوماسیون"],
     p4: ["بهبود فرآیند قراردادها", "قراردادها", "قرارداد"],
-    p5: ["ارزیابی عملکرد", "cdc"],
+    p5: ["ارزیابی عملکرد", "cdc", "سی دی سی"],
     p6: ["هوشمندسازی مستندات", "هوشمندسازی", "مستندات"],
     p7: ["ثبت مساله", "ثبت مسئله"]
   };
@@ -29,20 +29,36 @@
     };
     add(project.name);
     add(String(project.name).replace(/\(.*?\)/g, ""));
-    (project.processes || []).forEach((item) => add(item.name));
+    (project.processes || []).forEach((item) => {
+      const bare = norm(item.name).replace(/^فرآیند\s+/, "");
+      if (/که|خصوص|اینم|باید|اصلاح/.test(bare)) return;
+      add(item.name);
+    });
     if (project.targetProcess) add(project.targetProcess.name);
     return [...set].sort((a, b) => b.length - a.length);
   }
 
+  function boundedIndex(hay, needle, from) {
+    const letter = /[0-9A-Za-z\u0621-\u064A\u067E\u0686\u0698\u06A9\u06AF\u06CC]/;
+    let idx = String(hay || "").indexOf(needle, from || 0);
+    while (idx >= 0) {
+      const before = idx > 0 ? hay.charAt(idx - 1) : "";
+      const after = hay.slice(idx + needle.length).replace(/^(?:ست|است|ها|های)/, "");
+      if (!letter.test(before) && !letter.test(after.charAt(0))) return idx;
+      idx = hay.indexOf(needle, idx + Math.max(needle.length, 1));
+    }
+    return -1;
+  }
+
   function findHits(text, projects) {
     const hits = [];
+    const hay = norm(text).toLowerCase();
     projects.forEach((project) => {
       aliasesFor(project).forEach((alias) => {
         let from = 0;
-        const hay = norm(text).toLowerCase();
         const needle = alias.toLowerCase();
         while (from < hay.length) {
-          const idx = hay.indexOf(needle, from);
+          const idx = boundedIndex(hay, needle, from);
           if (idx < 0) break;
           hits.push({ idx, len: alias.length, project });
           from = idx + alias.length;
@@ -103,24 +119,37 @@
     return { progress, tone, statusText, needsManager, remaining, done };
   }
 
-  function mentionedProcess(project, text) {
+  function processesMentioned(project, text) {
     const hay = norm(text);
-    const items = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
-    let best = "";
+    const items = [].concat((project && project.processes) || [], project && project.targetProcess ? [project.targetProcess] : []);
+    const found = [];
     items.forEach((item) => {
-      const name = norm(item.name).replace(/^فرآیند\s+/, "");
-      if (name.length >= 3 && hay.indexOf(name) >= 0 && name.length > best.length) best = item.name;
+      const bare = norm(item.name).replace(/^فرآیند\s+/, "");
+      if (bare.length < 3 || boundedIndex(hay.toLowerCase(), bare.toLowerCase(), 0) < 0) return;
+      if (found.indexOf(item.name) < 0) found.push(item.name);
     });
-    return best;
+    return found.filter((name) => {
+      const bare = norm(name).replace(/^فرآیند\s+/, "");
+      return !found.some((other) => {
+        if (other === name) return false;
+        const otherBare = norm(other).replace(/^فرآیند\s+/, "");
+        return otherBare.length > bare.length && otherBare.indexOf(bare) >= 0;
+      });
+    });
+  }
+
+  function explicitManager(text) {
+    return /منتظر مدیر|نظر مدیر|تصمیم مدیر|جلسه با مدیر|همسویی با مدیر|ابلاغ پلن/.test(norm(text));
   }
 
   function polishReport(text) {
-    let s = norm(text);
+    let s = norm(text).replace(/پروژههای/g, "پروژه‌های").replace(/جمعبندی/g, "جمع‌بندی");
     if (!s) return "";
     s = s
       .replace(/^(خب|ببین|آره|سلام)[،.\s]+/g, "")
       .replace(/من\s+(?:می\s*خوام|میخوام)\s+(?:یه\s+|یک\s+)?(?:آپدیت|گزارش)\s+(?:بدم|بگم|کنم)\s*/g, "")
       .replace(/(?:یه|یک)\s+آپدیتی?\s+(?:بدم|بگم|کنم)\s*/g, "")
+      .replace(/(?:دوباره\s+)?(?:در خصوص|راجع به|درباره)\s+[^،.]{2,40}[،]\s*/g, "")
       .replace(/(?:در خصوص|راجع به|درباره)\s+(?:یکی از\s+)?پروژه\s*ها[،]?\s*/g, "")
       .replace(/(^|[\s،])(?:در خصوص|راجع به|درباره)\s+پروژه\s+\S+\s*/g, "$1")
       .replace(/(?:صرف|فقط|تنها)\s+پروژه\s+/g, "")
@@ -131,6 +160,7 @@
       .replace(/منتشر می\s*شه/g, "منتشر می‌شود")
       .replace(/نمی\s*شه/g, "نمی‌شود")
       .replace(/می\s*شه/g, "می‌شود")
+      .replace(/میشود/g, "می‌شود")
       .replace(/الان هم از اون سه روز هم گذشته ولی/g, "مهلت سه روزه گذشته است اما")
       .replace(/از اون سه روز هم گذشته/g, "مهلت سه روزه گذشته است")
       .replace(/ولی /g, "اما ")
@@ -153,9 +183,87 @@
     }
     const sentences = s.split(/(?<=[.؟!])\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
     const pool = sentences.length ? sentences : [s];
-    s = pool.slice(0, 4).join(" ").replace(/\s+/g, " ").trim();
+    s = pool.slice(0, 12).join(" ").replace(/\s+/g, " ").trim();
     if (s && !/[.؟!]$/.test(s)) s += ".";
     return s;
+  }
+
+  function editSegment(text) {
+    let s = norm(text);
+    s = s.replace(/^(?:خب\s+)?من\s+یک\s+خلاصه[\s\S]{0,120}?خوردم[.،]?\s*/, "");
+    s = s.replace(/^(?:اولین\s+مورد|بعدش|بعدیش|و\s+در\s+نهایت|مورد\s+آخرم?)\s*/, "");
+    s = s.replace(/^در خصوص .+? که اینو طبق کاری که باید انجام بدم اینه که\s*/, "");
+    s = s.replace(/^در خصوص .+? که اینجا ما در اصل کاری که انجام دادیم اینه که\s*/, "");
+    s = s.replace(/^(?:در مورد\s+)?فرآیند دبیرخانه است که این آخرین چیزی که اعلام شده به(?:\s+من)? که\s*/, "");
+    s = s.replace(/^(?:مورد آخرم?\s*)?اینه که\s*/, "");
+    s = s.replace(/^(?:یه|یک|ی)\s+پروژه(?:\s+جدید)?(?:\s+هم)?\s+هست به اسم\s+(?:پروژه\s+)?/, "");
+    s = s.replace(/^(?:پروژه\s+)?\S+(?:\s+\S+)?\s+که\s+/, "");
+    s = s.replace(/^\S+\s+(?=هیچی)/, "");
+    s = s.replace(/^در خصوص فرآیند قراردادهاست که در خصوص فرآیند اینم\s*/, "");
+    s = s.replace(/^(?:یه|یک|ی)\s+پروژه(?:\s+جدید)?(?:\s+هم)?\s+هست به اسم (?:پروژه\s+)?[^که.]{2,50}که\s*/, "");
+    s = s.replace(/^اینم\s+/, "");
+    s = s.replace(/^سه تا دستورالعمل توی حوزه آموزش هست که از طرف ([^.]{2,40}) آمده\s*/, "از طرف $1 سه دستورالعمل رسیده است: ");
+    s = s
+      .replace(/اسنادش رو خوندم/g, "اسناد خوانده شد")
+      .replace(/تا\s*(\d+)\s*م این ماه فرصت داریم که/g, "مهلت تا $1 این ماه است و")
+      .replace(/سمت توسعه رو از (\S+)(?:\s+من)?\s+پیگیری کنم/g, "پیگیری توسعه با $1 انجام می‌شود")
+      .replace(/از اونور هم با (\S+) جلسه بذاریم که این کار رو داخل داشبوردها بیاد/g, "با $1 جلسه گذاشته می‌شود تا موضوع وارد داشبوردها شود")
+      .replace(/باید به (.+?) از بچه های اداری(?:\s+من)? ایمیل زدم و قراره که این پرفورمرها رو به من بگه/g, "به $1 از تیم اداری ایمیل زده شد تا پرفورمرها را اعلام کند")
+      .replace(/ما باید ورژن دو این فرآیند رو بیاریم بالا/g, "نسخه ۲ این فرآیند باید اجرا شود.")
+      .replace(/باید اجرا شود زیرفرایند/g, "باید اجرا شود. زیرفرایند")
+      .replace(/یه تغییراتی توی زیرفرایند تاییداتش باید انجام بدیم/g, "زیرفرایند تاییدات باید تغییر کند")
+      .replace(/یه پروتوتایپ آماده کردم برای آقای بستام فرستادم و منتظرم که تایید بدن/g, "پروتوتایپ برای آقای بستام ارسال شد و منتظر تایید است")
+      .replace(/این مورد خیلی مورد فورسیه/g, "این مورد فوری است")
+      .replace(/یک فایل اکسل برای من آماده کردن بچه های حقوقی و فرستادن/g, "تیم حقوقی یک فایل اکسل فرستاده است")
+      .replace(/من باید تحلیل کنم و دارم روی اون کار میکنم که این جمع بندی کنم و در نهایت ارسال کنم برای بچه های توسعه همرا که این فرآیند را اصلاح کنند/g, "تحلیل و جمع‌بندی در حال انجام است و بعد برای تیم توسعه همرا ارسال می‌شود تا فرآیند اصلاح شود")
+      .replace(/یک دستورالعملی بود از قدیم اینم باید یه بررسی بکنم ببینم چه اتفاقی افتاده و در نهایت فرآیند داره/g, "دستورالعمل قدیمی است و باید بررسی شود چه اتفاقی افتاده. در نهایت فرآیند دارد")
+      .replace(/هیچی ازش نمیدونم اونم باید بررسی بشه/g, "اطلاعاتی از آن در دست نیست و باید بررسی شود")
+      .replace(/بررسی مسائل همرا در حوزه (?:اچ\s*آر|hr) هم باید بیارم توی پروژه های جدیدم/gi, "بررسی مسائل همرا در حوزه HR باید به پروژه‌های جدید اضافه شود")
+      .replace(/فرستاده است تحلیل/g, "فرستاده است. تحلیل")
+      .replace(/و الان مهلت/g, "مهلت")
+      .replace(/خوانده شد مهلت/g, "خوانده شد. مهلت")
+      .replace(/یدونه\s+/g, "")
+      .replace(/پروژههای/g, "پروژه‌های")
+      .replace(/جمعبندی/g, "جمع‌بندی");
+    return polishReport(s);
+  }
+
+  function tooBroad(report) {
+    const text = norm(report);
+    if (!text) return true;
+    const markers = text.match(/بعدش|بعدیش|پروژه جدید|مورد آخر|اولین مورد/g);
+    return (markers && markers.length >= 2) || text.length > 380;
+  }
+
+  function splitTopics(text) {
+    const clean = norm(text);
+    const re = /(?:اولین\s+مورد|بعدش|بعدیش|مورد\s+آخر|(?:یه|یک|ی)\s+پروژه(?:\s+جدید)?(?:\s+هم)?\s+هست|و\s+در\s+نهایت\s+(?:سه|دو|یک|یه)\s+)/g;
+    const starts = [];
+    let match;
+    while ((match = re.exec(clean))) starts.push(match.index);
+    if (!starts.length) return [clean];
+    const points = starts[0] > 0 ? [0].concat(starts) : starts.slice();
+    const chunks = [];
+    points.forEach((start, index) => {
+      const end = index + 1 < points.length ? points[index + 1] : clean.length;
+      const chunk = clean.slice(start, end).trim();
+      if (chunk) chunks.push(chunk);
+    });
+    return chunks;
+  }
+
+  function explicitNewName(chunk) {
+    const named = norm(chunk).match(/به\s+اسم\s+(?:پروژه\s+)?(.+?)(?=\s+که|\s+اینم|\s+هیچی|[،.]|$)/);
+    if (named) {
+      const name = named[1].replace(/^پروژه\s+/, "").trim();
+      if (name.length >= 2 && name.length <= 60) return name;
+    }
+    if (/بررسی مسائل همرا در حوزه (?:اچ\s*آر|hr)/i.test(chunk)) return "بررسی مسائل همرا در حوزه HR";
+    return "";
+  }
+
+  function wantsBrandNew(chunk) {
+    return /پروژه\s+جدید|پروژه های جدید|به اسم پروژه /.test(norm(chunk));
   }
 
   function contentWords(text) {
@@ -204,12 +312,11 @@
     if (!action || action.type !== "update_project") return;
     const heard = norm(source || "");
     const basis = heard || norm(action.updateText || "");
-    if (looksRaw(action.updateText, heard) || (heard && !faithful(action.updateText, heard))) {
-      action.updateText = polishReport(basis);
+    if (tooBroad(action.updateText) || looksRaw(action.updateText, heard)) {
+      const next = editSegment(action.segment || basis);
+      if (next && !tooBroad(next)) action.updateText = next;
     }
-    if (action.processNote && (looksRaw(action.processNote, heard) || (heard && !faithful(action.processNote, heard)))) {
-      action.processNote = action.updateText;
-    }
+    if (action.processName) action.processNote = action.updateText;
   }
 
   function spokenStatus(text) {
@@ -222,42 +329,85 @@
     return named ? canonicalStatus(named[1], "") : "";
   }
 
-  function statusFromNote(text) {
-    const inferred = infer(text);
-    if (inferred.tone !== "green" && inferred.tone !== "amber" && inferred.tone !== "violet") return null;
-    const fallback = inferred.tone === "violet" ? "منتظر مدیر" : (inferred.tone === "green" ? "در حال اجرا" : "گیرکرده");
-    return {
-      statusText: canonicalStatus(inferred.statusText || "", fallback),
-      tone: inferred.tone,
-      needsManager: inferred.tone === "violet"
-    };
+  function headlineFromReport(text) {
+    const s = norm(text);
+    const raw = String(text || "").replace(/\s+/g, " ").trim();
+    let tone = "blue";
+    let status = "در حال انجام";
+    let needsManager = false;
+    if (!s) return { statusText: status, statusTone: tone, needsManager: false, remaining: "" };
+    if (/منتظر\s*تایید|منتظر\s*تأیید/.test(s)) {
+      tone = "violet";
+      status = "منتظر تایید مدیر";
+      needsManager = true;
+    } else if (/پرفورمر|ایمیل زده شد/.test(s)) {
+      tone = "amber";
+      status = "منتظر اعلام پرفورمرها";
+    } else if (/در حال تحلیل|جمعبندی|فایل اکسل/.test(s)) {
+      tone = "blue";
+      status = "در حال تحلیل";
+    } else if (/مهلت تا|پیگیری توسعه|اسناد خوانده|اسناد مطالعه|فرصت باقی/.test(s)) {
+      tone = "blue";
+      status = "در حال پیگیری";
+    } else if (/دستورالعمل/.test(s) && /آموزش|غیاثی|مدرس|کوچینگ|idp/i.test(s)) {
+      tone = "blue";
+      status = "در حال بررسی دستورالعمل‌ها";
+    } else if (/اطلاعاتی از آن|در دست نیست|دستورالعمل قدیمی|بررسی/.test(s)) {
+      tone = "blue";
+      status = "در حال بررسی";
+    } else if (/فوری/.test(s) && /منتظر/.test(s)) {
+      tone = "violet";
+      status = "منتظر تایید مدیر";
+      needsManager = true;
+    } else if (/گیر|متوقف|تاخیر|تأخیر/.test(s)) {
+      tone = "amber";
+      status = "گیرکرده";
+    } else if (/لانچ شد|در حال اجرا/.test(s)) {
+      tone = "green";
+      status = "در حال اجرا";
+    }
+    const remaining = raw.length > 220 ? raw.slice(0, 220).replace(/\s+\S*$/, "") : raw;
+    return { statusText: status, statusTone: tone, needsManager: needsManager, remaining: remaining };
+  }
+
+  function stampHeadline(action) {
+    if (!action || action.type !== "update_project") return action;
+    const spoken = spokenStatus(action.updateText || action.segment || "");
+    const head = headlineFromReport(action.updateText || action.segment || "");
+    if (spoken) {
+      action.newStatusText = spoken;
+      action.newStatusTone = toneOfLabel(spoken, head.statusTone);
+    } else {
+      action.newStatusText = head.statusText;
+      action.newStatusTone = head.statusTone;
+    }
+    action.needsManager = !!head.needsManager || action.newStatusTone === "violet";
+    action.managerTag = action.needsManager ? "منتظر مدیر" : "";
+    action.newRemaining = head.remaining || action.updateText || "";
+    return action;
   }
 
   function actionFrom(project, text) {
     const clean = norm(text);
     const inferred = infer(clean);
-    const spoken = spokenStatus(clean);
-    const fromNote = spoken ? null : statusFromNote(clean);
-    const processName = mentionedProcess(project, clean);
-    const statusText = spoken || (fromNote ? fromNote.statusText : "");
-    const tone = spoken ? toneOfLabel(spoken, inferred.tone) : (fromNote ? fromNote.tone : "");
-    const needsManager = spoken ? /منتظر مدیر|نظر مدیر/.test(spoken) : !!(fromNote && fromNote.needsManager);
-    return {
+    const mentioned = processesMentioned(project, clean);
+    const processName = mentioned.length === 1 ? mentioned[0] : "";
+    return stampHeadline({
       type: "update_project",
       projectId: project.id,
       projectName: project.name,
       segment: clean,
-      updateText: polishReport(clean),
+      updateText: editSegment(clean),
       newProgress: inferred.progress,
-      newStatusText: statusText,
-      newStatusTone: tone,
+      newStatusText: "",
+      newStatusTone: "",
       appendDone: null,
       newRemaining: inferred.remaining,
-      needsManager: needsManager,
-      managerTag: needsManager ? "منتظر مدیر" : "",
+      needsManager: explicitManager(clean),
+      managerTag: "",
       processName: processName || null,
-      processNote: processName ? polishReport(clean) : null
-    };
+      processNote: processName ? editSegment(clean) : null
+    });
   }
 
   function wantsNewProject(text) {
@@ -297,7 +447,8 @@
       .replace(/\s+(?:است|هست|داره|دارد|باشه|باشد)$/g, "")
       .replace(/[.:؛!?؟]+$/g, "")
       .trim();
-    if (name.length < 2 || name.length > 50) return "";
+    if (name.length < 2 || name.length > 40) return "";
+    if (/که|خصوص|اینم|باید|انجام|اصلاح کنند/.test(name)) return "";
     if (/^(?:جدید|پروژه|وضعیت|در حال|سه|دو|چهار|داره|دارد|است|هست|کن|کنم|باشه|باشد)$/.test(name)) return "";
     return "فرآیند " + name;
   }
@@ -387,8 +538,11 @@
     const cursor = /cursor|کرسر/i.test(text);
     const hamra = /همرا|بیزاجی/.test(text);
     const inferred = infer(text);
-    const statusText = canonicalStatus(inferred.statusText && inferred.statusText.length <= 40 ? inferred.statusText : "", inferred.tone === "violet" ? "منتظر مدیر" : (inferred.tone === "amber" ? "گیرکرده" : "در حال انجام"));
-    const tone = toneOfLabel(statusText, inferred.tone || "blue");
+    const spoken = spokenStatus(text);
+    const head = headlineFromReport(text);
+    const statusText = spoken || head.statusText;
+    const tone = spoken ? toneOfLabel(spoken, "") : head.statusTone;
+    const needsManager = explicitManager(text);
     return {
       type: "create_project",
       group: cursor ? "cursor" : "new",
@@ -398,15 +552,15 @@
       statusTone: tone,
       progress: inferred.progress == null ? 0 : inferred.progress,
       remaining: inferred.remaining || "",
-      done: polishReport(text),
-      needsManager: !!inferred.needsManager,
-      managerTag: inferred.needsManager ? "منتظر مدیر" : "",
+      done: editSegment(text),
+      needsManager: needsManager,
+      managerTag: needsManager ? "منتظر مدیر" : "",
       processes: guessProcesses(text).map((item) => ({ name: item.name, status: statusText, tone: tone, note: "" }))
     };
   }
 
   function createFromAction(action, text) {
-    const created = blankCreate(text);
+    const created = blankCreate(action.segment || action.done || action.updateText || text);
     const name = norm(action.name || action.projectName || action.title || "");
     if (name) created.name = name;
     if (action.group === "cursor" && /cursor|کرسر/i.test(text)) created.group = "cursor";
@@ -463,6 +617,45 @@
     return limitToSpoken(updates, text, projects).concat(keptCreates);
   }
 
+  function splitSentences(text) {
+    return norm(text).split(/(?<=[.!?؟؛\n])\s+/).map((part) => part.trim()).filter(Boolean);
+  }
+
+  function sentenceStart(text, index) {
+    const prev = String(text || "").slice(0, index);
+    let at = -1;
+    const marks = /[.!?؟\n؛]+/g;
+    let match;
+    while ((match = marks.exec(prev))) at = match.index + match[0].length;
+    if (at < 0) return 0;
+    while (at < prev.length && /\s/.test(prev.charAt(at))) at += 1;
+    return at;
+  }
+
+  function projectSegments(text, projects) {
+    const hits = findHits(text, projects);
+    if (!hits.length) return [];
+    const starts = hits.map((hit, index) => {
+      if (index === 0) return 0;
+      const boundary = sentenceStart(text, hit.idx);
+      return boundary > hits[index - 1].idx ? boundary : hit.idx;
+    });
+    const grouped = [];
+    const byId = {};
+    hits.forEach((hit, index) => {
+      const start = starts[index];
+      const end = index + 1 < hits.length ? starts[index + 1] : text.length;
+      const chunk = text.slice(start, end).replace(/^[.\s؛،]+|[؛،\s]+$/g, "").trim();
+      if (!chunk) return;
+      if (!byId[hit.project.id]) {
+        byId[hit.project.id] = { project: hit.project, parts: [] };
+        grouped.push(byId[hit.project.id]);
+      }
+      byId[hit.project.id].parts.push(chunk);
+    });
+    return grouped.map((item) => ({ project: item.project, text: item.parts.join(" ") }));
+  }
+
   function interpretLocally(raw, projects) {
     const text = norm(raw);
     const list = Array.isArray(projects) ? projects : [];
@@ -474,35 +667,81 @@
       if (cleanName.length < 2) return " ";
       const cursor = /cursor|کرسر/i.test(full);
       const hamra = /همرا|بیزاجی/.test(full);
+      const spoken = spokenStatus(full);
+      const needsManager = explicitManager(full);
       actions.push({
         type: "create_project",
         group: cursor ? "cursor" : "new",
         name: cleanName,
         platform: cursor ? "Cursor" : hamra ? "سامانه همرا (بیزاجی)" : "ماژول HR & Staff",
-        statusText: "در حال انجام",
-        statusTone: "blue",
+        statusText: spoken || "در حال انجام",
+        statusTone: spoken ? toneOfLabel(spoken, "") : "blue",
         progress: 0,
         done: polishReport(full),
         segment: norm(full),
         remaining: "",
         processes: guessProcesses(full),
-        needsManager: /مدیر/.test(full),
-        managerTag: /مدیر/.test(full) ? "نیازمند نظر مدیر" : "",
+        needsManager: needsManager,
+        managerTag: needsManager ? "منتظر مدیر" : "",
       });
       return " ";
     });
 
-    const hits = findHits(rest, list);
-    if (hits.length === 1) {
-      actions.push(actionFrom(hits[0].project, rest));
-    } else if (hits.length > 1) {
-      hits.forEach((hit, index) => {
-        const start = hit.idx;
-        const end = index + 1 < hits.length ? hits[index + 1].idx : rest.length;
-        const chunk = rest.slice(start, end).replace(/[؛،\s]+$/g, "").trim();
-        if (chunk) actions.push(actionFrom(hit.project, chunk));
-      });
-    }
+    const kept = [];
+    splitSentences(rest).forEach((sentence) => {
+      if (!/(?:اضافه کن|اضافه کنم|تعریف کن|تعریف کنم|ایجاد کن|ایجاد کنم|بساز|بسازم|ثبت کن|ثبت کنم)/.test(sentence)) {
+        kept.push(sentence);
+        return;
+      }
+      if (!/(?:یک|یه)\s+پروژه|پروژه\s+جدید|پروژه\s+تازه|سرفصل\s+جدید/.test(sentence)) {
+        kept.push(sentence);
+        return;
+      }
+      const created = blankCreate(sentence);
+      if (!created.name || created.name === "پروژه جدید" || knownProject({ projectName: created.name }, list)) {
+        kept.push(sentence);
+        return;
+      }
+      created.segment = norm(sentence);
+      actions.push(created);
+    });
+    rest = kept.join(" ");
+    const topics = splitTopics(rest);
+    const used = {};
+    topics.forEach((chunk) => {
+      if (/خلاصه گزارش میخوام|به روز بشه این گزارش|گزارش رو خوردم/.test(chunk) && !/سی دی سی|تسویه|دبیرخانه|قرارداد|آموزش|اسنپ|ریفرال/.test(chunk)) return;
+      const title = explicitNewName(chunk);
+      if (title) {
+        const existing = list.find((item) => norm(item.name) === norm(title));
+        if (existing) {
+          if (!used[existing.id]) {
+            used[existing.id] = true;
+            actions.push(actionFrom(existing, chunk));
+          }
+          return;
+        }
+      }
+      if (title || wantsBrandNew(chunk)) {
+        const created = blankCreate(chunk);
+        created.name = title || created.name;
+        created.done = editSegment(chunk);
+        created.segment = norm(chunk);
+        created.processes = [];
+        actions.push(created);
+        return;
+      }
+      let project = null;
+      if (/آموزش/.test(chunk) && /دستورالعمل|غیاثی|idp|مدرس|کوچینگ/i.test(chunk)) {
+        project = list.find((item) => /آموزش/.test(item.name)) || null;
+      }
+      if (!project) {
+        const hits = findHits(chunk, list);
+        project = hits.length ? hits[0].project : null;
+      }
+      if (!project || used[project.id]) return;
+      used[project.id] = true;
+      actions.push(actionFrom(project, chunk));
+    });
 
     return { transcript: text, actions: finalizeActions(actions, text, list), engine: "local" };
   }
@@ -529,8 +768,13 @@
     const list = Array.isArray(actions) ? actions : [];
     const ids = spokenProjectIds(text, projects);
     const updates = list.filter((action) => action.type === "update_project");
-    if (!ids.length) return updates.length > 1 ? list.filter((action) => action.type !== "update_project") : list;
-    return list.filter((action) => action.type !== "update_project" || ids.indexOf(action.projectId) >= 0);
+    const keepUpdate = (action) => action.segment && norm(action.segment).length > 12;
+    if (!ids.length) {
+      return updates.length > 1
+        ? list.filter((action) => action.type !== "update_project" || keepUpdate(action))
+        : list;
+    }
+    return list.filter((action) => action.type !== "update_project" || keepUpdate(action) || ids.indexOf(action.projectId) >= 0);
   }
 
   function repairResult(result, originalText, projects) {
@@ -540,34 +784,19 @@
     actions.forEach((action) => {
       if (action.type !== "update_project") return;
       const project = (projects || []).find((item) => item.id === action.projectId);
-      if (project) {
-        const processName = mentionedProcess(project, text);
-        if (processName) action.processName = processName;
-      }
-      if (action.processName && !action.processNote) action.processNote = action.updateText;
-      const basis = action.segment || (actions.length === 1 ? text : (action.updateText || text));
-      ensureReport(action, basis);
-      const spoken = spokenStatus(basis);
-      const fromNote = spoken ? null : statusFromNote(action.updateText || basis);
-      if (spoken) {
-        action.newStatusText = spoken;
-        action.newStatusTone = toneOfLabel(spoken, "");
-        action.needsManager = /منتظر مدیر|نظر مدیر/.test(spoken);
-        action.managerTag = action.needsManager ? "منتظر مدیر" : "";
-      } else if (fromNote) {
-        action.newStatusText = fromNote.statusText;
-        action.newStatusTone = fromNote.tone;
-        action.needsManager = fromNote.needsManager;
-        action.managerTag = fromNote.needsManager ? "منتظر مدیر" : "";
+      const basis = norm(action.segment || (actions.length === 1 ? text : (action.updateText || "")));
+      const mentioned = project ? processesMentioned(project, basis) : [];
+      if (mentioned.length === 1) {
+        action.processName = mentioned[0];
+        if (!action.processNote) action.processNote = action.updateText;
       } else {
-        action.newStatusText = "";
-        action.newStatusTone = "";
-        action.needsManager = false;
-        action.managerTag = "";
+        action.processName = null;
+        action.processNote = null;
       }
+      ensureReport(action, basis);
+      stampHeadline(action);
       const inferred = infer(action.updateText || basis);
       if (action.newProgress == null) action.newProgress = inferred.progress;
-      if (!action.newRemaining) action.newRemaining = inferred.remaining;
     });
     return { transcript: result.transcript || text, actions, engine: result.engine || "gemini" };
   }
@@ -589,6 +818,7 @@
         if (spoken.length && spoken.indexOf(action.projectId) < 0) return;
         seenUpdate[action.projectId] = true;
         ensureReport(action, action.segment || action.updateText || "");
+        stampHeadline(action);
         merged.push(action);
         return;
       }
@@ -604,7 +834,8 @@
         return;
       }
       const gem = gemActions.find((item) => item.type === "update_project" && item.projectId === action.projectId);
-      if (gem && gem.updateText && action.segment && faithful(gem.updateText, action.segment)) action.updateText = gem.updateText;
+      if (gem && gem.updateText && !tooBroad(gem.updateText) && !looksRaw(gem.updateText, action.segment || "")) action.updateText = gem.updateText;
+      else action.updateText = editSegment(action.segment || action.updateText || "");
       take(action);
     });
     gemActions.forEach((action) => {
@@ -620,5 +851,5 @@
     };
   }
 
-  return { interpretLocally, repairResult, chooseResult, polishReport, norm };
+  return { interpretLocally, repairResult, chooseResult, polishReport, norm, headlineFromReport, stampHeadline };
 });

@@ -41,8 +41,9 @@
       color: var(--ink);
       line-height: 1.65;
     }
-    button, input, textarea { font: inherit; }
-    button { cursor: pointer; }
+    button, input, textarea, label.btn { font: inherit; }
+    button, label.btn { cursor: pointer; }
+    label.btn { display: inline-block; }
     a { color: var(--flow); }
     .wrap { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 18px; }
@@ -82,6 +83,57 @@
     .band-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
     .band-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
     .band-note { margin: 0; color: var(--muted); font-size: 13px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    button.kpi { width: 100%; cursor: pointer; text-align: right; }
+    button.kpi:hover { background: #f3f2ee; }
+    button.kpi.on { box-shadow: inset 0 0 0 2px var(--ink); }
+    .kpi { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fafaf8; }
+    .kpi-detail { margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
+    .kpi-detail h3 { margin: 0; padding: 10px 12px 8px; font-size: 13px; font-weight: 700; }
+    .kpi-detail a { display: block; padding: 8px 12px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+    .kpi-detail a:hover { background: #f7f6f3; }
+    .kpi-detail strong { display: block; font-size: 13px; font-weight: 700; }
+    .kpi-detail p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+    .project-edit { margin-top: 8px; }
+    .project-edit input[type="text"], .project-edit textarea {
+      width: 100%; margin-top: 4px; border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 10px; background: #fff; color: var(--ink);
+    }
+    .project-edit textarea { min-height: 72px; }
+    .kpi b { display: block; font-size: 26px; line-height: 1; font-weight: 700; }
+    .kpi span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi.wait { background: var(--wait-bg); border-color: #ddd0f5; }
+    .overview { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+    .donut { position: relative; width: 168px; height: 168px; margin: 8px auto 0; }
+    .donut svg { width: 100%; height: 100%; display: block; }
+    .donut-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; pointer-events: none; text-align: center;
+    }
+    .donut-center b { font-size: 28px; line-height: 1; font-weight: 700; }
+    .donut-center span { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .donut-caption { margin: 8px 0 0; text-align: center; color: var(--muted); font-size: 12px; font-weight: 600; }
+    .plate-head, .days-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+    .plate-head h3, .days-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+    .plate-list { border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; }
+    .plate-list a { display: block; padding: 8px 10px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+    .plate-list a:last-child { border-bottom: 0; }
+    .plate-list a:hover { background: #f7f6f3; }
+    .plate-list strong { display: block; font-size: 13px; font-weight: 700; }
+    .plate-list p { margin: 2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .plate-list time { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .days { margin-top: 16px; }
+    .day { margin-top: 10px; }
+    .day h4 { margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+    .day ul { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .day li { padding: 8px 10px; border-bottom: 1px solid var(--line); background: #fff; }
+    .day li:last-child { border-bottom: 0; }
+    .day li a { font-weight: 700; color: inherit; text-decoration: none; }
+    .day li p { margin: 2px 0 0; font-size: 13px; }
+    .quiet-line { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .archive ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+    .archive li { padding: 8px 10px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+    .archive time { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; color: var(--ink); }
     .signals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: stretch; }
     .signal, .panel, .card {
       background: var(--card);
@@ -266,12 +318,13 @@
     .toast.show { display: block; }
     html.share .admin-only { display: none !important; }
     @media (max-width: 980px) {
-      .signals { grid-template-columns: 1fr 1fr; }
+      .signals, .kpis { grid-template-columns: 1fr 1fr; }
+      .overview { grid-template-columns: 1fr; }
       .band-head { flex-wrap: wrap; }
     }
     @media (max-width: 800px) {
       header, .who { text-align: right; }
-      header, .signals, .split, .cards { display: grid; grid-template-columns: 1fr; }
+      header, .signals, .kpis, .overview, .split, .cards { display: grid; grid-template-columns: 1fr; }
       .identity { display: grid; grid-template-columns: 1fr; }
       .actions { justify-content: flex-start; }
       .card-top { flex-direction: column; align-items: stretch; }
@@ -311,18 +364,24 @@
         <p class="today" id="today"></p>
         <div class="actions">
           <button class="btn primary admin-only" id="voiceBtn" type="button">ثبت یادداشت</button>
+          <button class="btn admin-only" id="undoBtn" type="button">بازگشت به عقب</button>
           <button class="btn admin-only" id="publishBtn" type="button">انتشار برای مدیر</button>
           <a class="quiet url admin-only" id="managerLink" href="https://smartlogic360-ctrl.github.io/hr-staff-status/" target="_blank" rel="noopener">smartlogic360-ctrl.github.io/hr-staff-status</a>
         </div>
       </div>
     </header>
-    <section class="status-band" aria-label="خلاصه چهار وضعیت">
+    <section class="status-band" aria-label="نمای کار">
       <div class="band-head">
-        <h2>خلاصه وضعیت</h2>
-        <p class="band-note">چهار بخش جدا. روی هر نام بزن تا به همان پروژه بروی.</p>
+        <h2>نمای کار</h2>
+        <p class="band-note">همه کارها اینجاست. هر پروژه یک سهم از حجم کار است؛ روی نام بزن تا جزئیات و تاریخچه‌اش را ببینی.</p>
       </div>
-      <div class="mix" id="mix" aria-hidden="true"></div>
-      <div class="signals" id="signals"></div>
+      <div class="kpis" id="kpis"></div>
+      <div id="kpiDetail"></div>
+      <div class="overview">
+        <div id="donut"></div>
+        <div id="plate"></div>
+      </div>
+      <div class="days" id="days"></div>
     </section>
     <section class="panel" id="chart"></section>
     <section class="projects" id="projects"></section>
@@ -340,6 +399,8 @@
         <div class="row">
           <button class="btn" id="micBtn" type="button">شروع ضبط</button>
           <button class="btn" id="stopBtn" type="button" hidden>توقف</button>
+          <label class="btn" for="voiceFile">آپلود فایل صوتی</label>
+          <input id="voiceFile" type="file" accept="audio/*,.webm,.mp3,.m4a,.wav,.ogg,.mpeg" hidden />
           <button class="btn primary" id="readBtn" type="button" disabled>پردازش</button>
         </div>
         <div class="preview" id="preview"></div>
@@ -357,7 +418,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261205c"></script>
+  <script src="interpret.js?v=20261206d"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -394,6 +455,7 @@
       let recordStream = null;
       let recordChunks = [];
       let recordBlob = null;
+      let dropRecording = false;
       let recordTimer = null;
       let recordStarted = 0;
       let stopWait = null;
@@ -503,15 +565,24 @@
         if (tone === "violet") return "wait";
         return "flow";
       }
+      function projectPieces(project) {
+        return [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+      }
       function countUnits() {
         const counts = { ok: 0, flow: 0, stuck: 0, wait: 0 };
         let processes = 0;
         state.projects.forEach((project) => {
-          const list = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+          const list = projectPieces(project);
+          const projectTone = toneOf(project);
           if (!list.length) {
-            counts[toneOf(project)] += 1;
+            counts[projectTone] += 1;
             processes += 1;
             return;
+          }
+          const childTones = list.map((item) => toneClass(item.tone));
+          if (childTones.every((tone) => tone !== projectTone)) {
+            counts[projectTone] += 1;
+            processes += 1;
           }
           list.forEach((item) => { counts[toneClass(item.tone)] += 1; });
           processes += list.length;
@@ -545,10 +616,133 @@
         }
         return html;
       }
+      const SLICE_COLORS = ["#1d5cbf", "#0f766e", "#b45309", "#6d28d9", "#0e7490", "#9a3412", "#3f6212", "#4338ca", "#a16207", "#be123c", "#0369a1", "#475569"];
+      function clipText(text, limit) {
+        const clean = String(text || "").replace(/\s+/g, " ").trim();
+        if (clean.length <= limit) return clean;
+        return clean.slice(0, limit).replace(/\s+\S*$/, "") + "…";
+      }
+      function reportWhen(update) {
+        if (!update) return "";
+        return update.time || update.date || "";
+      }
+      function reportDay(update) {
+        if (!update) return "";
+        if (update.date) return update.date;
+        return String(update.time || "").split(" - ")[0];
+      }
+      function collectReports() {
+        const rows = [];
+        (state.projects || []).forEach((project) => {
+          (project.updates || []).forEach((update) => {
+            rows.push({ project: project, update: update, day: reportDay(update) });
+          });
+        });
+        rows.sort((a, b) => String(reportWhen(b.update)).localeCompare(String(reportWhen(a.update)), "fa"));
+        return rows;
+      }
+      function renderDonut(projects) {
+        const n = projects.length;
+        if (!n) return '<p class="quiet-line">کاری ثبت نشده است.</p>';
+        const radius = 42;
+        const circ = 2 * Math.PI * radius;
+        let offset = 0;
+        const slices = projects.map((project, index) => {
+          const length = circ / n;
+          const gap = n > 1 ? Math.min(2.4, length * 0.12) : 0;
+          const dash = Math.max(length - gap, 0.5);
+          const color = SLICE_COLORS[index % SLICE_COLORS.length];
+          const circle = '<circle cx="60" cy="60" r="' + radius + '" fill="none" stroke="' + color + '" stroke-width="14" stroke-dasharray="' + dash.toFixed(2) + ' ' + (circ - dash).toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '"><title>' + esc(project.name) + '</title></circle>';
+          offset += length;
+          return '<a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '">' + circle + "</a>";
+        }).join("");
+        return '<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="حجم کار باز">' +
+          '<g transform="rotate(-90 60 60)">' + slices + "</g></svg>" +
+          '<div class="donut-center"><b>' + fa(n) + '</b><span>کار باز</span></div></div>' +
+          '<p class="donut-caption">هر تکه یک پروژه است</p>';
+      }
+      function renderPlate(projects) {
+        if (!projects.length) return "";
+        const rows = projects.map((project) => {
+          const latest = (project.updates || [])[0];
+          const line = clipText(project.remaining || (latest && latest.text) || project.statusText || "", 120);
+          const when = latest ? reportWhen(latest) : "";
+          return '<a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><strong>' + esc(project.name) + "</strong><p>" + esc(project.statusText || "بدون وضعیت") + (line ? " — " + esc(line) : "") + "</p>" + (when ? "<time>آخرین گزارش: " + esc(when) + "</time>" : "<time>هنوز گزارشی ثبت نشده</time>") + "</a>";
+        }).join("");
+        return '<div class="plate-head"><h3>پیش رو</h3><span class="band-note">' + fa(projects.length) + " کار</span></div><div class=\"plate-list\">" + rows + "</div>";
+      }
+      function renderDays(today) {
+        const rows = collectReports();
+        const byDay = [];
+        const seen = {};
+        rows.forEach((row) => {
+          const key = row.day || "بدون تاریخ";
+          if (!seen[key]) {
+            seen[key] = { day: key, items: [] };
+            byDay.push(seen[key]);
+          }
+          seen[key].items.push(row);
+        });
+        const todayItems = (seen[today] && seen[today].items) || [];
+        const note = todayItems.length ? "" : '<p class="quiet-line">امروز هنوز گزارشی ثبت نشده. کارهایی که پیش رو است همان فهرست بالاست.</p>';
+        const blocks = byDay.map((group) => {
+          const title = group.day === today ? "امروز · " + group.day : group.day;
+          const items = group.items.map((row) =>
+            '<li><a href="#project-' + esc(row.project.id) + '" data-jump="' + esc(row.project.id) + '">' + esc(row.project.name) + "</a><p>" + esc(row.update.text || "") + "</p></li>"
+          ).join("");
+          return '<section class="day"><h4>' + esc(title) + " · " + fa(group.items.length) + " گزارش</h4><ul>" + items + "</ul></section>";
+        }).join("");
+        return '<div class="days-head"><h3>کار هر روز</h3><span class="band-note">تاریخچه گزارش‌ها پاک نمی‌شود</span></div>' + note + blocks;
+      }
+      function kpiItems(kind, projects, today) {
+        if (kind === "today") {
+          return collectReports().filter((row) => row.day === today).map((row) => ({
+            project: row.project,
+            text: row.update.text || "",
+            when: reportWhen(row.update)
+          }));
+        }
+        const list = kind === "wait"
+          ? projects.filter((project) => project.needsManager || project.statusTone === "violet")
+          : projects;
+        return list.map((project) => {
+          const latest = (project.updates || [])[0];
+          return {
+            project: project,
+            text: project.remaining || (latest && latest.text) || project.statusText || "",
+            when: latest ? reportWhen(latest) : ""
+          };
+        });
+      }
+      function renderKpiDetail(projects, today) {
+        const box = document.getElementById("kpiDetail");
+        if (!box) return;
+        if (!openKpi) { box.innerHTML = ""; return; }
+        const titles = { open: "این کارها باز است", today: "این‌ها امروز ثبت شده", wait: "این‌ها منتظر تصمیم مدیر است" };
+        const items = kpiItems(openKpi, projects, today);
+        const rows = items.length
+          ? items.map((item) => '<a href="#project-' + esc(item.project.id) + '" data-jump="' + esc(item.project.id) + '"><strong>' + esc(item.project.name) + "</strong><p>" + esc(item.text) + (item.when ? " · " + esc(item.when) : "") + "</p></a>").join("")
+          : '<p class="quiet-line">موردی در این بخش نیست.</p>';
+        box.innerHTML = '<div class="kpi-detail"><h3>' + titles[openKpi] + "</h3>" + rows + "</div>";
+      }
+      function renderOverview() {
+        const projects = state.projects || [];
+        const today = getNowJalali().shortDate;
+        const todayCount = kpiItems("today", projects, today).length;
+        const waiting = kpiItems("wait", projects, today).length;
+        const button = (kind, count, label, extra) => '<button type="button" class="kpi' + (extra ? " " + extra : "") + (openKpi === kind ? " on" : "") + '" data-kpi="' + kind + '"><b>' + fa(count) + "</b><span>" + label + "</span></button>";
+        document.getElementById("kpis").innerHTML =
+          button("open", projects.length, "کار باز") +
+          button("today", todayCount, "ثبت امروز") +
+          button("wait", waiting, "منتظر تصمیم مدیر", "wait");
+        renderKpiDetail(projects, today);
+        document.getElementById("donut").innerHTML = renderDonut(projects);
+        document.getElementById("plate").innerHTML = renderPlate(projects);
+        document.getElementById("days").innerHTML = renderDays(today);
+      }
       function render() {
         const meta = state.meta || {};
         const now = getNowJalali();
-        const workload = countUnits();
         document.getElementById("scope").textContent = meta.scope || "";
         document.getElementById("subtitle").textContent = "";
         document.getElementById("managerRole").textContent = meta.managerRole || "مدیر ارشد تکنولوژی";
@@ -556,16 +750,9 @@
         document.getElementById("credit").textContent = String(meta.presenterName || "آرمین شریفیان").split("·")[0].replace(/برای\s+.+$/, "").trim();
         document.getElementById("today").textContent = now.longDate;
         document.getElementById("managerLink").href = PUBLIC_STATUS_URL;
-
-        const counts = workload.counts;
-        const total = workload.processes || 1;
-        document.getElementById("mix").innerHTML = SIGNALS.map((item) => {
-          const width = (counts[item.id] / total) * 100;
-          return width ? '<span class="' + item.id + '" style="width:' + width + '%"></span>' : "";
-        }).join("");
-        document.getElementById("signals").innerHTML = SIGNALS.map((item) =>
-          '<article class="signal ' + item.id + '"><div class="signal-top"><span class="signal-label"><i></i>' + item.label + '</span><div class="signal-count"><b>' + fa(counts[item.id]) + '</b><span class="signal-unit">مورد</span></div></div>' + signalLinks(item.id) + "</article>"
-        ).join("");
+        const undoBtn = document.getElementById("undoBtn");
+        if (undoBtn) undoBtn.disabled = !(state.undoStack && state.undoStack.length);
+        renderOverview();
 
         const bars = state.projects.map((project) => {
           const tone = toneOf(project);
@@ -592,20 +779,27 @@
       function renderCard(project) {
         const tone = toneOf(project);
         const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
-        const latest = (project.updates || [])[0];
+        const updates = project.updates || [];
+        const latest = updates[0];
         const count = processCount(project);
         const link = project.linkUrl ? '<p class="platform"><a href="' + esc(project.linkUrl) + '" target="_blank" rel="noopener">' + esc(project.linkLabel || project.linkUrl) + "</a></p>" : "";
         const status = '<select class="status-select admin-only" data-project-status="' + esc(project.id) + '">' + statusOptions(project.statusText) + '</select><span class="pill view-only ' + tone + '">' + esc(project.statusText || "") + "</span>";
+        const older = updates.slice(1);
+        const archiveOpen = older.some((item) => item.id === editingReportId) ? " open" : "";
+        const archive = older.length
+          ? '<details class="archive"' + archiveOpen + '><summary>تاریخچه · ' + fa(older.length) + ' گزارش قبلی</summary><ol>' + older.map((item) => '<li><time>' + esc(reportWhen(item)) + '</time>' + reportBody(project.id, item.id, item.text) + "</li>").join("") + "</ol></details>"
+          : "";
         const note = latest
-          ? '<div class="note"><p class="hint">آخرین گزارش</p>' + reportBody(project.id, latest.id, latest.text) + "</div>"
+          ? '<div class="note"><p class="hint">آخرین گزارش · ' + esc(reportWhen(latest)) + '</p>' + reportBody(project.id, latest.id, latest.text) + "</div>" + archive
           : (isAdminView && count < 2 ? '<div class="note"><p class="muted-note">گزارشی روی این پروژه نیست. ویرایش را بزن و متن را اینجا بگذار.</p><div class="note-actions admin-only"><button class="mini" type="button" data-edit-project-note="' + esc(project.id) + '">ویرایش</button></div></div>' : "");
         const fresh = isAdminView && editingProjectNote === project.id
           ? '<div class="note"><textarea class="report-live" data-project-note="' + esc(project.id) + '"></textarea><div class="note-actions admin-only"><button class="mini" type="button" data-save-project-note="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project-note>انصراف</button></div></div>'
           : note;
-        const block = project.remaining ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
+        const sameAsLatest = latest && String(project.remaining || "").trim() === String(latest.text || "").trim();
+        const block = project.remaining && !sameAsLatest ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
         const done = project.done ? "<details><summary>آنچه انجام شده</summary><p>" + esc(project.done) + "</p></details>" : "";
         const single = count < 2 ? '<p class="platform">یک فرآیند مستقل</p>' : "";
-        return '<article class="card" id="project-' + esc(project.id) + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + "</div>" + status + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + fresh + block + link + done + "</article>";
+        return '<article class="card" id="project-' + esc(project.id) + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + projectEditor(project, latest) + "</div>" + status + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + fresh + block + link + done + "</article>";
       }
 
       function matchProcess(project, name) {
@@ -620,6 +814,69 @@
       let editingReportId = "";
       let editingProcKey = "";
       let editingProjectNote = "";
+      let editingProjectId = "";
+      let openKpi = "";
+      function projectEditor(project, latest) {
+        if (!isAdminView) return "";
+        if (editingProjectId !== project.id) {
+          return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-project="' + esc(project.id) + '">ویرایش عنوان و توضیح</button></div>';
+        }
+        const pieces = [].concat(project.processes || []).map((item, index) =>
+          '<label class="field-label">عنوان فرآیند</label><input type="text" data-proc-rename="' + esc(project.id) + '" data-slot="' + index + '" value="' + esc(item.name || "") + '" />'
+        ).join("");
+        const target = project.targetProcess
+          ? '<label class="field-label">عنوان فرآیند</label><input type="text" data-proc-rename="' + esc(project.id) + '" data-slot="target" value="' + esc(project.targetProcess.name || "") + '" />'
+          : "";
+        const report = latest
+          ? '<label class="field-label">آخرین گزارش</label><textarea data-project-report="' + esc(project.id) + '">' + esc(latest.text || "") + "</textarea>"
+          : "";
+        return '<div class="project-edit admin-only"><label class="field-label">عنوان پروژه</label><input type="text" data-project-name="' + esc(project.id) + '" value="' + esc(project.name) + '" /><label class="field-label">توضیح</label><textarea data-project-desc="' + esc(project.id) + '">' + esc(project.remaining || (latest && latest.text) || "") + "</textarea>" + report + pieces + target + '<div class="note-actions"><button class="mini" type="button" data-save-project="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project>انصراف</button></div></div>';
+      }
+      function saveProjectFields(projectId) {
+        if (!isAdminView) return;
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        const nameField = document.querySelector('input[data-project-name="' + projectId + '"]');
+        const descField = document.querySelector('textarea[data-project-desc="' + projectId + '"]');
+        const reportField = document.querySelector('textarea[data-project-report="' + projectId + '"]');
+        const name = nameField ? nameField.value.trim() : "";
+        if (!project || !name) { showToast("عنوان پروژه خالی است."); return; }
+        rememberUndo();
+        const oldName = project.name;
+        project.name = name;
+        project.remaining = descField ? descField.value.trim() : project.remaining;
+        const latest = (project.updates || [])[0];
+        if (latest && reportField) {
+          const next = reportField.value.trim();
+          const old = latest.text;
+          latest.text = next;
+          (state.dailyReports || []).forEach((day) => {
+            (day.items || []).forEach((item) => {
+              if (item.updateId === latest.id || (item.projectId === projectId && item.text === old)) item.text = next;
+            });
+          });
+          (state.activityLog || []).forEach((entry) => {
+            if (entry.projectName === oldName && entry.summary === old) entry.summary = next;
+          });
+        }
+        (state.dailyReports || []).forEach((day) => {
+          (day.items || []).forEach((item) => {
+            if (item.projectId === projectId || item.projectName === oldName) item.projectName = name;
+          });
+        });
+        (state.activityLog || []).forEach((entry) => {
+          if (entry.projectName === oldName) entry.projectName = name;
+        });
+        document.querySelectorAll('input[data-proc-rename="' + projectId + '"]').forEach((field) => {
+          const item = processBySlot(project, field.getAttribute("data-slot"));
+          const next = field.value.trim();
+          if (item && next) item.name = next;
+        });
+        editingProjectId = "";
+        saveDraft();
+        render();
+        showToast("عنوان و توضیح ذخیره شد.");
+        publishToSite();
+      }
       function toneForStatus(label, fallbackTone) {
         if (/لانچ|در حال اجرا/.test(String(label || ""))) return "green";
         const found = STATUS_OPTIONS.find((item) => item.label === label);
@@ -635,10 +892,16 @@
       function bucketEntries(bucket) {
         const rows = [];
         state.projects.forEach((project) => {
-          const list = [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []);
+          const list = projectPieces(project);
+          const headline = project.name + (project.statusText ? " · " + project.statusText : "");
+          const projectTone = toneOf(project);
           if (!list.length) {
-            if (toneOf(project) === bucket) rows.push({ id: project.id, label: project.name });
+            if (projectTone === bucket) rows.push({ id: project.id, label: headline });
             return;
+          }
+          const childTones = list.map((item) => toneClass(item.tone));
+          if (projectTone === bucket && childTones.every((tone) => tone !== projectTone)) {
+            rows.push({ id: project.id, label: headline });
           }
           list.forEach((item) => {
             if (toneClass(item.tone) === bucket) {
@@ -702,13 +965,83 @@
         render();
         publishToSite();
       }
+      function syncRecentHeadlines() {
+        if (!window.HrInterpret || !window.HrInterpret.headlineFromReport) return;
+        const marker = "20261206d";
+        state.meta = state.meta || {};
+        if (state.meta.headlineMigration === marker) return;
+        let changed = false;
+        (state.projects || []).forEach((project) => {
+          const latest = (project.updates || [])[0];
+          if (!latest || !latest.text) return;
+          const when = String(latest.date || "") + String(latest.time || "");
+          if (when.indexOf("۱۴۰۵/۰۹/۱۵") < 0) return;
+          const head = headlineFor(latest.text);
+          const nextRemaining = head.remaining || latest.text;
+          if (project.statusText === head.statusText && project.statusTone === head.statusTone && (project.remaining || "") === nextRemaining) return;
+          if (!changed) {
+            rememberUndo();
+            changed = true;
+          }
+          if (latest.previousStatusText == null) {
+            latest.previousStatusText = project.statusText;
+            latest.previousStatusTone = project.statusTone;
+            latest.previousNeedsManager = !!project.needsManager;
+            latest.previousManagerTag = project.managerTag || "";
+            latest.previousRemaining = project.remaining || "";
+          }
+          project.statusText = head.statusText;
+          project.statusTone = head.statusTone;
+          project.needsManager = !!head.needsManager;
+          project.managerTag = head.needsManager ? "منتظر مدیر" : "";
+          project.remaining = nextRemaining;
+          latest.statusText = head.statusText;
+          const only = projectPieces(project);
+          if (only.length === 1) {
+            only[0].status = head.statusText;
+            only[0].tone = head.statusTone;
+          }
+        });
+        state.meta.headlineMigration = marker;
+        saveDraft();
+      }
+      function rememberUndo() {
+        state.undoStack = state.undoStack || [];
+        state.undoStack.unshift({
+          projects: JSON.parse(JSON.stringify(state.projects || [])),
+          dailyReports: JSON.parse(JSON.stringify(state.dailyReports || [])),
+          activityLog: JSON.parse(JSON.stringify(state.activityLog || []))
+        });
+        if (state.undoStack.length > 8) state.undoStack.length = 8;
+      }
+      function headlineFor(text) {
+        if (window.HrInterpret && window.HrInterpret.headlineFromReport) return window.HrInterpret.headlineFromReport(text);
+        return { statusText: "در حال انجام", statusTone: "blue", needsManager: false, remaining: text || "" };
+      }
       function saveProjectNote(projectId) {
         const project = (state.projects || []).find((item) => item.id === projectId);
         const field = document.querySelector('textarea[data-project-note="' + projectId + '"]');
         const text = field ? field.value.trim() : "";
         if (!project || !text) { showToast("متن گزارش خالی است."); return; }
+        rememberUndo();
         const now = getNowJalali();
-        const updateId = "u_" + stamp;
+        const head = headlineFor(text);
+        const previousStatusText = project.statusText;
+        const previousStatusTone = project.statusTone;
+        const previousNeedsManager = !!project.needsManager;
+        const previousManagerTag = project.managerTag || "";
+        const previousRemaining = project.remaining || "";
+        project.statusText = head.statusText;
+        project.statusTone = head.statusTone;
+        project.needsManager = !!head.needsManager;
+        project.managerTag = head.needsManager ? "منتظر مدیر" : "";
+        project.remaining = head.remaining || text;
+        const only = projectPieces(project);
+        if (only.length === 1) {
+          only[0].status = head.statusText;
+          only[0].tone = head.statusTone;
+        }
+        const updateId = "u_" + Date.now();
         project.updates = project.updates || [];
         project.updates.unshift({
           id: updateId,
@@ -717,7 +1050,12 @@
           source: "manual",
           text: text,
           progress: project.progress,
-          statusText: project.statusText
+          statusText: project.statusText,
+          previousStatusText: previousStatusText,
+          previousStatusTone: previousStatusTone,
+          previousNeedsManager: previousNeedsManager,
+          previousManagerTag: previousManagerTag,
+          previousRemaining: previousRemaining
         });
         addDaily(project, text, updateId);
         editingProjectNote = "";
@@ -844,11 +1182,9 @@
           project.needsManager = true;
           project.managerTag = action.managerTag || "نیازمند نظر مدیر";
         }
-        if (action.newRemaining && action.newRemaining !== action.updateText) project.remaining = action.newRemaining;
-        const hasStatus = !!(action.newStatusText || ["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0);
-        const statusTargets = processItem
-          ? [processItem]
-          : (hasStatus ? [].concat(project.processes || [], project.targetProcess ? [project.targetProcess] : []) : []);
+        if (action.newRemaining) project.remaining = action.newRemaining;
+        const allProcs = projectPieces(project);
+        const statusTargets = processItem ? [processItem] : (allProcs.length === 1 ? allProcs : []);
         statusTargets.forEach((item) => {
           if (!item) return;
           if (action.processNote || action.updateText) item.note = action.processNote || action.updateText;
@@ -926,7 +1262,7 @@
             body: JSON.stringify({ state: payload })
           });
           if (local.ok) {
-            showToast("منتشر شد. مدیر با همان لینک آخرین وضعیت را می‌بیند.");
+            showToast("منتشر شد. لینک مدیر: " + PUBLIC_STATUS_URL);
             return;
           }
         } catch (e) {}
@@ -951,6 +1287,8 @@
         recordTimer = null;
         recordChunks = [];
         recordBlob = null;
+        const fileInput = document.getElementById("voiceFile");
+        if (fileInput) fileInput.value = "";
         const audio = document.getElementById("recAudio");
         if (audio.src) URL.revokeObjectURL(audio.src);
         audio.removeAttribute("src");
@@ -993,21 +1331,51 @@
         resetRecButtons();
         const done = stopWait;
         stopWait = null;
+        if (dropRecording) {
+          dropRecording = false;
+          recordChunks = [];
+          if (done) done();
+          return;
+        }
         if (!document.getElementById("mask").classList.contains("open")) {
           if (done) done();
           return;
         }
-        recordBlob = new Blob(recordChunks, { type: (recorder && recorder.mimeType) || "audio/webm" });
+        const blob = new Blob(recordChunks, { type: (recorder && recorder.mimeType) || "audio/webm" });
+        const seconds = Math.max(1, Math.round((Date.now() - recordStarted) / 1000));
+        showReadyAudio(blob, blob.size
+          ? "ضبط شد، " + fa(seconds) + " ثانیه. حالا پردازش را بزن."
+          : "صدایی ضبط نشد. دوباره شروع کن.");
+        if (done) done();
+      }
+      function showReadyAudio(blob, statusText) {
+        recordBlob = blob && blob.size ? blob : null;
         const audio = document.getElementById("recAudio");
         if (audio.src) URL.revokeObjectURL(audio.src);
-        audio.src = URL.createObjectURL(recordBlob);
-        audio.hidden = false;
-        document.getElementById("readBtn").disabled = !recordBlob.size;
-        const seconds = Math.max(1, Math.round((Date.now() - recordStarted) / 1000));
-        document.getElementById("recStatus").textContent = recordBlob.size
-          ? "ضبط شد، " + fa(seconds) + " ثانیه. حالا پردازش را بزن."
-          : "صدایی ضبط نشد. دوباره شروع کن.";
-        if (done) done();
+        if (recordBlob) {
+          audio.src = URL.createObjectURL(recordBlob);
+          audio.hidden = false;
+        } else {
+          audio.removeAttribute("src");
+          audio.hidden = true;
+        }
+        const typed = document.getElementById("voiceText").value.trim();
+        document.getElementById("readBtn").disabled = !recordBlob && !typed;
+        document.getElementById("recStatus").textContent = statusText;
+      }
+      async function takeAudioFile(file) {
+        if (!file) return;
+        if (listening || (recorder && recorder.state === "recording")) {
+          dropRecording = true;
+          await stopRecorder();
+        }
+        if (!document.getElementById("mask").classList.contains("open")) return;
+        recordChunks = [];
+        if (!file.size) {
+          showReadyAudio(null, "این فایل صوتی خالی است. یک فایل دیگر انتخاب کن.");
+          return;
+        }
+        showReadyAudio(file, "فایل «" + file.name + "» آماده است. حالا پردازش را بزن.");
       }
       function stopRecorder() {
         if (recorder && recorder.state === "recording") {
@@ -1044,7 +1412,8 @@
           resetRecButtons();
           return;
         }
-        const mime = ["audio/webm", "audio/mp4"].find((type) => MediaRecorder.isTypeSupported(type)) || "";
+        const mimeCandidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+        const mime = mimeCandidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
         recordChunks = [];
         try {
           recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
@@ -1065,7 +1434,7 @@
         });
         recorder.onstop = finishRecording;
         try {
-          recorder.start();
+          recorder.start(1000);
         } catch (err) {
           releaseStream();
           starting = false;
@@ -1073,6 +1442,13 @@
           showToast("ضبط شروع نشد. صفحه را یک بار تازه کن.");
           return;
         }
+        recordBlob = null;
+        const fileInput = document.getElementById("voiceFile");
+        if (fileInput) fileInput.value = "";
+        const audioEl = document.getElementById("recAudio");
+        if (audioEl.src) URL.revokeObjectURL(audioEl.src);
+        audioEl.removeAttribute("src");
+        audioEl.hidden = true;
         listening = true;
         starting = false;
         recordStarted = Date.now();
@@ -1112,17 +1488,19 @@
           "پروژه‌های موجود:",
           JSON.stringify(catalog),
           "قواعد:",
-          "- transcript باید عین حرف کاربر باشد، خلاصه یا فقط اسم پروژه نباشد.",
-          "- اگر پروژه مشخص است type=update_project و projectId همان id باشد.",
-          "- updateText بازنویسی رسمی و دقیق همان حرف است. هر واقعیت، عدد، مهلت، نام و نتیجه را نگه دار. چیزی که کاربر نگفته اضافه نکن و وضعیت فهرست پروژه‌ها را کپی نکن. اگر چند نکته گفت همه را در حداکثر سه جمله بیاور. مقدمه گفتاری مثل «من»، «آپدیت بدم» و «در خصوص» را حذف کن.",
-          "- اگر حرف فقط درباره یک فرآیند داخل پروژه است، processName نام همان فرآیند از فهرست باشد و processNote همان گزارش کوتاه برای آن فرآیند. وگرنه processName خالی باشد.",
+          "- ویس ممکن است حدود دو دقیقه یا بلندتر باشد. transcript باید عین همه حرف از اول تا آخر باشد، نه خلاصه و نه فقط اسم پروژه‌ها.",
+          "- حرف را پروژه‌به‌پروژه جدا کن. برای هر پروژه‌ای که نام برده شد دقیقاً یک action بده. پروژه‌ای که نام نبرد را نساز و به‌روز نکن.",
+          "- متن هر action فقط همان بخش همان پروژه است. حرف یک پروژه را در action پروژه دیگر کپی نکن.",
+          "- اگر پروژه در فهرست است type=update_project و projectId همان id باشد. تطبیق با نام پروژه است.",
+          "- updateText بازنویسی رسمی و پاکیزه فقط همان بخش است. عدد، نام، مهلت و نتیجه را نگه دار و چیزی که گفته نشده اضافه نکن. پرکننده‌هایی مثل «من»، «آپدیت بدم»، «در خصوص»، «خب» و «ببین» را حذف کن. اگر نکته زیاد است چند جمله رسمی بنویس و واقعیت را کم نکن.",
+          "- اگر آن بخش فقط درباره یک فرآیند از فهرست همان پروژه است، processName همان نام فرآیند و processNote همان بازنویسی باشد. اگر چند فرآیند گفت یا حرف درباره کل پروژه است، processName و processNote خالی باشند و گزارش در updateText بماند.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
           "- newStatusText و newStatusTone را فقط وقتی پر کن که کاربر صریحاً وضعیت را عوض کرده، مثل «وضعیتش گیرکرده» یا «لانچ شد». کامنت و توضیح، وضعیت را عوض نمی‌کند؛ در آن صورت هر دو خالی باشند.",
           "- newStatusTone یکی از green، blue، amber، violet. green یعنی در حال اجرا. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
-          "- پروژه جدید را فقط با type=create_project برگردان و هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"گزارش کوتاه از همان حرف\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
-          "- اگر درباره چند پروژه حرف زد، برای هر پروژه یک action جدا بده. updateText یا done فقط خلاصه همان پروژه باشد، نه کل حرف. پروژه موجود update_project است و پروژه نو create_project. اگر یک پروژه گفته شد فقط یک action بده و وضعیت بقیه پروژه‌ها را از فهرست کپی نکن.",
+          "- پروژه جدید را فقط با type=create_project برگردان و برای همان حرف هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"بازنویسی فقط همان بخش\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
+          "- اگر یک پروژه گفته شد فقط یک action بده.",
           "- اگر پروژه مشخص نیست actions خالی باشد.",
           "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
           sourceLine
@@ -1132,126 +1510,357 @@
         const text = String(raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/, "").replace(/```$/, "");
         return JSON.parse(text);
       }
-      async function askGemini(apiKey, parts) {
-        const models = ["gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.5-flash"];
+      function geminiError(code) {
+        const error = new Error(code);
+        error.code = code;
+        return error;
+      }
+      function geminiFailureText(code) {
+        if (code === "key") return "کلید Gemini پذیرفته نشد. همان کلید را دوباره در بخش کلیدها ذخیره کن.";
+        if (code === "timeout") return "پردازش ویس طول کشید و تمام نشد. یک بار دیگر بزن.";
+        if (code === "network") return "ارتباط با Gemini برقرار نشد. اتصال را چک کن و دوباره بزن.";
+        if (code === "empty") return "از ویس حرفی شنیده نشد. یک بار دیگر ضبط کن.";
+        if (code === "large") return "فایل صوتی بزرگ‌تر از حد پردازش است. یک فایل کوتاه‌تر بفرست.";
+        return "ویس پردازش نشد. دوباره بزن.";
+      }
+      function cleanAudioMime(value, name) {
+        const raw = String(value || "").split(";")[0].trim().toLowerCase();
+        const known = {
+          "audio/webm": "audio/webm",
+          "video/webm": "audio/webm",
+          "audio/mp4": "audio/mp4",
+          "audio/mpeg": "audio/mp3",
+          "audio/mp3": "audio/mp3",
+          "audio/wav": "audio/wav",
+          "audio/x-wav": "audio/wav",
+          "audio/wave": "audio/wav",
+          "audio/ogg": "audio/ogg",
+          "audio/aac": "audio/aac",
+          "audio/flac": "audio/flac",
+          "audio/m4a": "audio/mp4",
+          "audio/x-m4a": "audio/mp4"
+        };
+        if (known[raw]) return known[raw];
+        const ext = String(name || "").toLowerCase().split(".").pop();
+        const byExt = { webm: "audio/webm", mp3: "audio/mp3", mpeg: "audio/mp3", m4a: "audio/mp4", mp4: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", aac: "audio/aac" };
+        if (byExt[ext]) return byExt[ext];
+        return /^audio\//.test(raw) ? raw : "audio/webm";
+      }
+      function audioInlinePart(mimeType, data) {
+        return { inlineData: { mimeType: cleanAudioMime(mimeType), data: data } };
+      }
+      function transcriptFromModelText(raw) {
+        let text = String(raw || "").trim().replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/, "").trim();
+        if (text.startsWith("{")) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed && typeof parsed.transcript === "string") text = parsed.transcript.trim();
+          } catch (err) {}
+        }
+        if (!/[\p{L}\p{N}]/u.test(text)) return "";
+        return text;
+      }
+      async function askGemini(apiKey, parts, options) {
+        const mode = (options && options.mode) || "json";
+        const timeoutMs = (options && options.timeoutMs) || (mode === "text" ? 90000 : 45000);
+        const models = (options && options.models) || ["gemini-3-flash-preview", "gemini-3.1-flash-lite"];
+        const useThinking = !(options && options.thinking === false);
+        let sawEmpty = false;
+        let failure = "";
         for (const model of models) {
           const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
           const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 45000);
-          let res;
+          const timer = setTimeout(() => controller.abort(), timeoutMs);
           try {
-            res = await fetch(url, {
-              method: "POST",
-              signal: controller.signal,
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: parts }],
-                generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
-              })
-            });
-          } catch (err) {
-            continue;
-          } finally {
-            clearTimeout(timer);
-          }
-          const body = await res.text();
-          if (!res.ok) {
-            if (/API key not valid|API_KEY_INVALID|API key expired/i.test(body)) throw new Error("key");
-            continue;
-          }
-          try {
-            const data = JSON.parse(body);
-            const content = (((data || {}).candidates || [])[0] || {}).content;
-            const rawText = ((content && content.parts) || []).map((part) => part.text || "").join("");
+            const generationConfig = {
+              temperature: mode === "text" ? 0 : 0.1,
+              maxOutputTokens: mode === "text" ? 4096 : 8192
+            };
+            if (useThinking) generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+            if (mode !== "text") generationConfig.responseMimeType = "application/json";
+            let res;
+            try {
+              res = await fetch(url, {
+                method: "POST",
+                signal: controller.signal,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts: parts }],
+                  generationConfig: generationConfig
+                })
+              });
+            } catch (err) {
+              failure = err && err.name === "AbortError" ? "timeout" : "network";
+              continue;
+            }
+            const body = await res.text();
+            if (!res.ok) {
+              if (/API key not valid|API_KEY_INVALID|API key expired/i.test(body)) throw geminiError("key");
+              if (/too large|payload size|exceeds the limit|request entity too large|RESOURCE_EXHAUSTED/i.test(body)) throw geminiError("large");
+              failure = "model";
+              continue;
+            }
+            let data;
+            try {
+              data = JSON.parse(body);
+            } catch (err) {
+              failure = "model";
+              continue;
+            }
+            const candidate = (((data || {}).candidates || [])[0]) || null;
+            if (!candidate) {
+              failure = "model";
+              continue;
+            }
+            const rawText = ((candidate.content && candidate.content.parts) || []).map((part) => part.text || "").join("");
+            if (mode === "text") {
+              const heard = transcriptFromModelText(rawText);
+              const finish = candidate.finishReason || "";
+              if (!heard) {
+                if (finish && finish !== "STOP") failure = "model";
+                else sawEmpty = true;
+                continue;
+              }
+              return { transcript: heard, engine: model };
+            }
             const parsed = parseGeminiJson(rawText);
             parsed.engine = model;
             return parsed;
           } catch (err) {
-            continue;
+            if (err && (err.code === "key" || err.message === "key")) throw geminiError("key");
+            if (err && (err.code === "large" || err.message === "large")) throw geminiError("large");
+            failure = "model";
+          } finally {
+            clearTimeout(timer);
           }
         }
-        throw new Error("gemini");
+        throw geminiError(sawEmpty ? "empty" : (failure || "model"));
+      }
+      function writeWav(samples, sampleRate) {
+        const count = samples.length;
+        const buffer = new ArrayBuffer(44 + count * 2);
+        const view = new DataView(buffer);
+        const mark = (offset, text) => { for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i)); };
+        mark(0, "RIFF");
+        view.setUint32(4, 36 + count * 2, true);
+        mark(8, "WAVE");
+        mark(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        mark(36, "data");
+        view.setUint32(40, count * 2, true);
+        let offset = 44;
+        for (let i = 0; i < count; i++) {
+          const sample = Math.max(-1, Math.min(1, samples[i] || 0));
+          view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+          offset += 2;
+        }
+        return buffer;
+      }
+      async function voiceSlices(blob) {
+        const ctx = new AudioContext();
+        try {
+          const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+          const rate = 16000;
+          const length = Math.max(1, Math.ceil(decoded.duration * rate));
+          const offline = new OfflineAudioContext(1, length, rate);
+          const source = offline.createBufferSource();
+          source.buffer = decoded;
+          source.connect(offline.destination);
+          source.start(0);
+          const rendered = await offline.startRendering();
+          const data = rendered.getChannelData(0);
+          const size = rate * 20;
+          const slices = [];
+          for (let start = 0; start < data.length; start += size) {
+            slices.push(writeWav(data.subarray(start, Math.min(data.length, start + size)), rate));
+          }
+          return slices;
+        } finally {
+          if (ctx.close) await ctx.close();
+        }
+      }
+      function transcribeSlice(apiKey, base64) {
+        return askGemini(apiKey, [
+          { text: "این بخش کوتاهی از یک ویس فارسی است. فقط حرف همین بخش را بنویس و خلاصه نکن. اگر سکوت است پاسخ را خالی بگذار." },
+          audioInlinePart("audio/wav", base64)
+        ], { timeoutMs: 30000, mode: "text", models: ["gemini-3-flash-preview"], thinking: false });
+      }
+      async function transcribeSlices(apiKey, slices) {
+        const heard = [];
+        let failed = 0;
+        for (let i = 0; i < slices.length; i++) {
+          document.getElementById("recStatus").textContent = "در حال شنیدن ویس… بخش " + fa(i + 1) + " از " + fa(slices.length);
+          const base64 = await blobToBase64(new Blob([slices[i]], { type: "audio/wav" }));
+          let spoken = null;
+          try {
+            spoken = await transcribeSlice(apiKey, base64);
+          } catch (err) {
+            const code = err && (err.code || err.message);
+            if (code === "key" || code === "large") throw err;
+            if (code === "empty") spoken = { transcript: "" };
+            else {
+              try {
+                spoken = await transcribeSlice(apiKey, base64);
+              } catch (again) {
+                const againCode = again && (again.code || again.message);
+                if (againCode === "key" || againCode === "large") throw again;
+                if (againCode !== "empty") {
+                  failed += 1;
+                  if (failed >= 2 && !heard.length) throw geminiError(againCode === "timeout" || againCode === "network" ? againCode : "model");
+                }
+              }
+            }
+          }
+          const text = String((spoken && spoken.transcript) || "").trim();
+          if (text) heard.push(text);
+        }
+        if (!heard.length) throw geminiError(failed ? "timeout" : "empty");
+        return heard.join(" ");
       }
       async function readVoice() {
         if (listening) await stopRecorder();
         const text = document.getElementById("voiceText").value.trim();
-        if (!recordBlob && !text) { showToast("اول ضبط کن، بعد پردازش را بزن."); return; }
+        if (!recordBlob && !text) {
+          showToast("اول یک ویس ضبط کن یا فایل صوتی را آپلود کن، بعد پردازش را بزن.");
+          return;
+        }
         saveSecrets();
         const button = document.getElementById("readBtn");
         button.disabled = true;
         button.textContent = "در حال پردازش";
+        document.getElementById("recStatus").textContent = recordBlob && recordBlob.size
+          ? "در حال شنیدن ویس…"
+          : "در حال پردازش متن…";
         const payload = {
           text: text,
           apiKey: document.getElementById("apiKey").value.trim(),
           projects: state.projects
         };
-        if (recordBlob && recordBlob.size) {
-          payload.audioBase64 = await blobToBase64(recordBlob);
-          payload.mimeType = recordBlob.type || "audio/webm";
-        }
-        let result = null;
-        if (payload.apiKey && window.HrInterpret) {
-          try {
-            const source = payload.audioBase64
-              ? "به فایل صوتی پیوست گوش بده و حرف را کامل در transcript بنویس."
-              : ("متن کاربر:\n" + text);
-            const parts = [{ text: geminiPrompt(state.projects, source) }];
-            if (payload.audioBase64) {
-              parts.push({
-                inline_data: {
-                  mime_type: String(payload.mimeType || "audio/webm").split(";")[0] || "audio/webm",
-                  data: payload.audioBase64
-                }
-              });
-            }
-            const gemini = await askGemini(payload.apiKey, parts);
-            const heard = payload.audioBase64 ? String(gemini.transcript || "").trim() : text;
-            result = window.HrInterpret.chooseResult(gemini, heard || text, state.projects);
-            result.transcript = heard || result.transcript || "";
-            if (payload.audioBase64 && !result.transcript && !(result.actions || []).length) {
-              result = { actions: [], transcript: "", error: "از ویس حرفی شنیده نشد. یک بار دیگر ضبط کن." };
-            }
-          } catch (err) {
-            if (err && err.message === "key") {
-              result = { actions: [], error: "کلید Gemini پذیرفته نشد. همان کلید را دوباره در بخش کلیدها ذخیره کن." };
-            }
+        let audioFailure = "";
+        try {
+          if (recordBlob && recordBlob.size) {
+            payload.audioBase64 = await blobToBase64(recordBlob);
+            payload.mimeType = cleanAudioMime(recordBlob.type, recordBlob.name);
           }
-        }
-        if (!result) {
-          const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
-            ? ["/api/interpret"]
-            : ["http://127.0.0.1:8787/api/interpret"];
-          for (const url of urls) {
+          if (payload.audioBase64 && payload.audioBase64.length > 40000000) {
+            throw geminiError("large");
+          }
+          let slices = null;
+          if (recordBlob && recordBlob.size) {
+            try { slices = await voiceSlices(recordBlob); }
+            catch (err) { slices = null; }
+          }
+          if (slices && slices.length && !payload.apiKey) {
+            payload.audioParts = [];
+            for (const slice of slices) {
+              payload.audioParts.push({ mimeType: "audio/wav", data: await blobToBase64(new Blob([slice], { type: "audio/wav" })) });
+            }
+            delete payload.audioBase64;
+          }
+          let result = null;
+          const preferServerForAudio = !!(payload.audioBase64 && !(slices && slices.length) && (location.hostname === "localhost" || location.hostname === "127.0.0.1"));
+          if (payload.apiKey && window.HrInterpret && !preferServerForAudio) {
             try {
-              const res = await loopbackFetch(url, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-              });
-              const data = await res.json().catch(() => null);
-              if (!res.ok || !data) continue;
-              result = data;
-              break;
-            } catch (e) {}
+              if (payload.audioBase64 || (slices && slices.length)) {
+                const heard = slices && slices.length
+                  ? await transcribeSlices(payload.apiKey, slices)
+                  : String((await askGemini(payload.apiKey, [
+                    { text: "این یک ویس فارسی است. همه حرف را از اول تا آخر، کلمه به کلمه و بدون خلاصه بنویس. اگر صدایی نیست، پاسخ را خالی بگذار." },
+                    audioInlinePart(payload.mimeType, payload.audioBase64)
+                  ], { timeoutMs: 45000, mode: "text", models: ["gemini-3-flash-preview"], thinking: false })).transcript || "").trim();
+                if (!heard) throw geminiError("empty");
+                let gemini = null;
+                try {
+                  gemini = await askGemini(payload.apiKey, [{ text: geminiPrompt(state.projects, "متن کاربر:\n" + heard) }], { timeoutMs: 45000, mode: "json" });
+                } catch (err) {
+                  if (err && (err.code === "key" || err.message === "key")) throw err;
+                  gemini = null;
+                }
+                result = gemini
+                  ? window.HrInterpret.chooseResult(gemini, heard, state.projects)
+                  : window.HrInterpret.interpretLocally(heard, state.projects);
+                result.transcript = heard;
+              } else {
+                const gemini = await askGemini(payload.apiKey, [{ text: geminiPrompt(state.projects, "متن کاربر:\n" + text) }], { timeoutMs: 45000, mode: "json" });
+                result = window.HrInterpret.chooseResult(gemini, text, state.projects);
+                result.transcript = text || result.transcript || "";
+              }
+            } catch (err) {
+              const code = err && (err.code || err.message);
+              if (code === "key" || code === "empty" || code === "large") {
+                result = { actions: [], transcript: "", error: geminiFailureText(code) };
+              } else if (payload.audioBase64 && (code === "timeout" || code === "network")) {
+                audioFailure = code;
+                result = { actions: [], transcript: "", error: geminiFailureText(code) };
+              } else {
+                audioFailure = code === "timeout" || code === "network" ? code : "model";
+              }
+            }
           }
+          if (!result) {
+            const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+              ? ["/api/interpret"]
+              : ["http://127.0.0.1:8787/api/interpret"];
+            const controller = new AbortController();
+            const partCount = payload.audioParts && payload.audioParts.length ? payload.audioParts.length : 0;
+            const timer = setTimeout(() => controller.abort(), partCount ? Math.min(420000, partCount * 40000 + 45000) : (payload.audioBase64 ? 45000 : 60000));
+            try {
+              for (const url of urls) {
+                try {
+                  const res = await loopbackFetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                  });
+                  const data = await res.json().catch(() => null);
+                  if (data && typeof data.error === "string" && /[\u0600-\u06FF]/.test(data.error) && !res.ok) {
+                    result = { actions: data.actions || [], transcript: data.transcript || "", error: data.error };
+                    break;
+                  }
+                  if (!res.ok || !data) continue;
+                  result = data;
+                  break;
+                } catch (err) {
+                  if (err && err.name === "AbortError") {
+                    audioFailure = "timeout";
+                    break;
+                  }
+                }
+              }
+            } finally {
+              clearTimeout(timer);
+            }
+          }
+          if (!result) {
+            result = payload.audioBase64
+              ? { actions: [], transcript: "", error: geminiFailureText(audioFailure || "model") }
+              : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
+          }
+          lastTranscript = result.transcript || "";
+          preview = result.error ? [] : (result.actions || []);
+          if (result.error) preview = [];
+          paintPreview(result.error || "");
+        } catch (err) {
+          const code = err && (err.code || err.message);
+          lastTranscript = "";
+          preview = [];
+          paintPreview(geminiFailureText(code === "large" ? "large" : (audioFailure || "model")));
+        } finally {
+          button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
+          button.textContent = "پردازش";
         }
-        if (!result) {
-          result = payload.audioBase64
-            ? { actions: [], error: "پردازش انجام نشد. صفحه را یک بار تازه کن و دوباره بزن." }
-            : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
-        }
-        button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
-        button.textContent = "پردازش";
-        lastTranscript = result.transcript || "";
-        preview = result.error ? [] : (result.actions || []);
-        if (result.error) preview = [];
-        paintPreview(result.error || "");
       }
       function paintPreview(errorText) {
         const box = document.getElementById("preview");
-        const heard = lastTranscript ? '<p class="hint">شنیده شد: ' + esc(lastTranscript) + "</p>" : "";
         if (errorText) {
-          box.innerHTML = heard + '<p class="empty">' + esc(errorText) + "</p>";
+          box.innerHTML = '<p class="empty">' + esc(errorText) + "</p>";
           document.getElementById("confirmRow").hidden = true;
           return;
         }
@@ -1263,27 +1872,27 @@
           } else if (source) preview = [actionFromText({}, source)];
         }
         if (!preview.length) {
-          box.innerHTML = heard + '<p class="empty">یادداشتی برای دسته‌بندی پیدا نشد.</p>';
+          box.innerHTML = '<p class="empty">یادداشتی برای دسته‌بندی پیدا نشد.</p>';
           document.getElementById("confirmRow").hidden = true;
           return;
         }
         const several = preview.length > 1
-          ? '<p class="hint">' + fa(preview.length) + " پروژه در این یادداشت بود. هر ردیف را جدا ببین. عنوان و خلاصه را اصلاح کن، و ردیفی را که نمی‌خواهی حذف کن.</p>"
-          : "";
-        box.innerHTML = heard + several + preview.map((action, index) => {
+          ? '<p class="hint">' + fa(preview.length) + " پروژه در این یادداشت بود. زیر هر کدام گزارش ویرایش‌شدهٔ همان بخش است، نه عین حرف ویس. اگر لازم است قبل از ثبت عوضش کن.</p>"
+          : '<p class="hint">زیر پروژه، گزارش ویرایش‌شده است نه عین حرف ویس. اگر لازم است قبل از ثبت عوضش کن.</p>';
+        box.innerHTML = several + preview.map((action, index) => {
           const chosen = action.type === "create_project" ? "__new__" : (action.projectId || "");
           const category = '<label class="field-label" for="target-' + index + '">دسته‌بندی</label><select id="target-' + index + '" data-target="' + index + '"><option value="__new__"' + (chosen === "__new__" ? " selected" : "") + ">تعریف پروژه جدید</option>" + (state.projects || []).map((project) => '<option value="' + esc(project.id) + '"' + (project.id === chosen ? " selected" : "") + ">" + esc(project.name) + "</option>").join("") + "</select>";
           if (action.type === "create_project") {
             const procs = (action.processes || []).map((item, procIndex) =>
               '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال انجام") + "</select></li>"
             ).join("");
-            return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و متن پاک‌شده را اصلاح کن، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">متن پاک‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+            return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و گزارش ویرایش‌شده را ببین، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">گزارش ویرایش‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
           const name = action.renameTo || (project ? project.name : (action.projectName || ""));
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
           const statusLine = action.newStatusText ? '<p>وضعیت جدید: ' + esc(action.newStatusText) + (action.newProgress != null && action.newProgress !== "" ? " · " + fa(action.newProgress) + "٪" : "") + "</p>" : '<p class="hint">وضعیت فعلی می‌ماند. بعد از بررسی، خودت از فهرست عوضش کن.</p>';
-          return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین پروژه به‌روز می‌شود و متن پاک‌شده به‌عنوان گزارش ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">متن پاک‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین متن ویرایش‌شده زیر این پروژه ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">گزارش ویرایش‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
@@ -1409,10 +2018,24 @@
           return actionFromText(action, sourceText);
         }).filter((action) => action.type === "create_project" ? String(action.name || "").trim() : String(action.updateText || "").trim());
         if (!preview.length && sourceText) preview = [actionFromText({}, sourceText)];
+        preview.forEach((action) => {
+          if (action.type !== "update_project") return;
+          const head = headlineFor(action.updateText || "");
+          action.newStatusText = head.statusText;
+          action.newStatusTone = head.statusTone;
+          action.needsManager = head.needsManager;
+          action.managerTag = head.needsManager ? "منتظر مدیر" : "";
+          action.newRemaining = head.remaining;
+        });
         let applied = 0;
+        rememberUndo();
         preview.forEach((action, index) => { if (applyAction(action, index + 1)) applied += 1; });
         if (!applied && sourceText && applyAction(actionFromText({}, sourceText))) applied = 1;
-        if (!applied) { showToast("چیزی برای ثبت پیدا نشد."); return; }
+        if (!applied) {
+          if (state.undoStack && state.undoStack.length) state.undoStack.shift();
+          showToast("چیزی برای ثبت پیدا نشد.");
+          return;
+        }
         saveDraft();
         render();
         closeVoice();
@@ -1424,9 +2047,27 @@
         const update = project && (project.updates || []).find((item) => item.id === updateId);
         return { project: project, update: update };
       }
+      async function undoLast() {
+        if (!isAdminView) return;
+        const stack = state.undoStack || [];
+        if (!stack.length) {
+          showToast("نسخه قبلی برای بازگشت نیست.");
+          return;
+        }
+        const prev = stack.shift();
+        state.projects = prev.projects;
+        state.dailyReports = prev.dailyReports;
+        state.activityLog = prev.activityLog;
+        state.undoStack = stack;
+        saveDraft();
+        render();
+        showToast("به نسخه قبل برگشت.");
+        await publishToSite();
+      }
       async function deleteReport(projectId, updateId) {
         const found = findUpdate(projectId, updateId);
         if (!found.project || !found.update) return;
+        rememberUndo();
         const removed = found.update;
         const index = found.project.updates.indexOf(removed);
         found.project.updates.splice(index, 1);
@@ -1471,7 +2112,22 @@
         const found = findUpdate(projectId, updateId);
         if (!found.project || !found.update) return;
         const old = found.update.text;
+        rememberUndo();
         found.update.text = trimmed;
+        if ((found.project.updates || [])[0] === found.update) {
+          const head = headlineFor(trimmed);
+          found.project.statusText = head.statusText;
+          found.project.statusTone = head.statusTone;
+          found.project.needsManager = !!head.needsManager;
+          found.project.managerTag = head.needsManager ? "منتظر مدیر" : "";
+          found.project.remaining = head.remaining || trimmed;
+          found.update.statusText = head.statusText;
+          const only = projectPieces(found.project);
+          if (only.length === 1) {
+            only[0].status = head.statusText;
+            only[0].tone = head.statusTone;
+          }
+        }
         (state.dailyReports || []).forEach((day) => {
           (day.items || []).forEach((item) => {
             if (item.updateId === updateId || (item.projectId === projectId && item.text === old)) item.text = trimmed;
@@ -1490,9 +2146,16 @@
       }
 
       document.getElementById("voiceBtn").addEventListener("click", openVoice);
+      document.getElementById("undoBtn").addEventListener("click", () => undoLast());
       document.getElementById("publishBtn").addEventListener("click", () => publishToSite());
       document.getElementById("micBtn").addEventListener("click", startRecording);
       document.getElementById("stopBtn").addEventListener("click", requestStop);
+      document.getElementById("voiceFile").addEventListener("change", () => {
+        const input = document.getElementById("voiceFile");
+        const file = input.files && input.files[0];
+        input.value = "";
+        if (file) takeAudioFile(file);
+      });
       document.getElementById("voiceText").addEventListener("input", () => {
         if (!listening && document.getElementById("voiceText").value.trim()) document.getElementById("readBtn").disabled = false;
       });
@@ -1527,6 +2190,7 @@
         if (projectPick) {
           const project = (state.projects || []).find((item) => item.id === projectPick.getAttribute("data-project-status"));
           if (!project) return;
+          rememberUndo();
           applyProjectStatus(project, projectPick.value);
           saveDraft();
           render();
@@ -1538,12 +2202,45 @@
         const project = (state.projects || []).find((item) => item.id === procPick.getAttribute("data-proc-status"));
         const item = processBySlot(project, procPick.getAttribute("data-slot"));
         if (!item) return;
+        rememberUndo();
         applyProcessStatus(item, procPick.value);
         saveDraft();
         render();
         publishToSite();
       });
       document.addEventListener("click", (event) => {
+        const kpi = event.target.closest("[data-kpi]");
+        if (kpi) {
+          const kind = kpi.getAttribute("data-kpi");
+          openKpi = openKpi === kind ? "" : kind;
+          render();
+          const box = document.getElementById("kpiDetail");
+          const links = box ? box.querySelectorAll("[data-jump]") : [];
+          if (links.length === 1) jumpToProject(links[0].getAttribute("data-jump"));
+          else if (box && openKpi) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          return;
+        }
+        const editCard = event.target.closest("[data-edit-project]");
+        if (editCard && isAdminView) {
+          editingProjectId = editCard.getAttribute("data-edit-project");
+          editingReportId = "";
+          editingProcKey = "";
+          editingProjectNote = "";
+          render();
+          const nameField = document.querySelector('input[data-project-name="' + editingProjectId + '"]');
+          if (nameField) nameField.focus();
+          return;
+        }
+        const saveCard = event.target.closest("[data-save-project]");
+        if (saveCard) {
+          saveProjectFields(saveCard.getAttribute("data-save-project"));
+          return;
+        }
+        if (event.target.closest("[data-cancel-project]")) {
+          editingProjectId = "";
+          render();
+          return;
+        }
         const jump = event.target.closest("[data-jump]");
         if (jump) {
           event.preventDefault();
@@ -1613,9 +2310,7 @@
         if (save) saveReportEdit(save.getAttribute("data-save-report"), save.getAttribute("data-update"));
         if (remove) deleteReport(remove.getAttribute("data-delete-report"), remove.getAttribute("data-update"));
       });
-      document.getElementById("mask").addEventListener("click", (event) => { if (event.target.id === "mask") closeVoice(); });
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") closeVoice();
         if (event.altKey && (event.key === "v" || event.key === "V") && isAdminView) openVoice();
       });
 
@@ -1633,6 +2328,7 @@
         }
         state.shareMode = !isAdminView;
         document.body.classList.toggle("share-mode", !isAdminView);
+        if (isAdminView) syncRecentHeadlines();
         render();
       })();
     })();
