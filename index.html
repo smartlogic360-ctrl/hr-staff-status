@@ -140,7 +140,16 @@
     .board-when { white-space: nowrap; font-size: 12px; color: var(--muted); font-weight: 600; }
     .board-row:last-child { border-bottom: 0; }
     .board-row.head { background: #fafaf8; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .board-row:not(.head) { cursor: pointer; }
     .board-row:not(.head):hover { background: #f7f6f3; }
+    .pct-edit { display: inline-flex; align-items: center; gap: 4px; }
+    .pct-edit input {
+      width: 58px; border: 1px solid var(--line); border-radius: 8px;
+      padding: 4px 6px; text-align: center; background: #fff; color: var(--ink);
+    }
+    .pct-edit span { display: inline; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .card .pct-edit { display: flex; justify-content: flex-end; margin-top: 4px; }
+    .board-progress-edit { display: grid; gap: 4px; }
     .board-row strong { display: block; font-size: 14px; font-weight: 700; }
     .board-row small { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
     .board-progress { height: 8px; border-radius: 99px; background: #eeeae4; overflow: hidden; }
@@ -533,6 +542,16 @@
       function fa(value) {
         return String(value).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
       }
+      function clampProgress(value) {
+        const text = String(value == null ? "" : value).trim()
+          .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+          .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+          .replace(/[^\d.]/g, "");
+        if (!text) return null;
+        const n = Math.round(Number(text));
+        if (!Number.isFinite(n)) return null;
+        return Math.max(0, Math.min(100, n));
+      }
       function getNowJalali() {
         const now = new Date();
         let gy = now.getFullYear();
@@ -784,7 +803,10 @@
           const latest = (project.updates || [])[0];
           const note = clipText(project.remaining || (latest && latest.text) || "", 90);
           const when = latest ? reportWhen(latest) : "بدون گزارش";
-          return '<a class="board-row" href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><span><strong>' + esc(project.name) + "</strong><small>" + esc(project.platform || "") + '</small></span><span class="pill ' + tone + '">' + esc(status) + '</span><span><div class="board-progress"><span class="fill ' + tone + '" style="width:' + progress + '%"></span></div><small>' + fa(progress) + '٪</small></span><span class="board-note">' + esc(note || "—") + '</span><span class="board-when">' + esc(when) + "</span></a>";
+          const progressEdit = isAdminView
+            ? '<label class="pct-edit admin-only"><input type="text" inputmode="numeric" data-project-progress="' + esc(project.id) + '" value="' + progress + '" aria-label="درصد پیشرفت ' + esc(project.name) + '" /><span>٪</span></label>'
+            : "";
+          return '<div class="board-row" role="link" tabindex="0" data-jump="' + esc(project.id) + '"><span><strong>' + esc(project.name) + "</strong><small>" + esc(project.platform || "") + '</small></span><span class="pill ' + tone + '">' + esc(status) + '</span><span class="board-progress-edit"><div class="board-progress"><span class="fill ' + tone + '" style="width:' + progress + '%"></span></div>' + progressEdit + '<small class="view-only">' + fa(progress) + '٪</small></span><span class="board-note">' + esc(note || "—") + '</span><span class="board-when">' + esc(when) + "</span></div>";
         }).join("");
         return '<div class="board">' + head + rows + "</div>";
       }
@@ -935,7 +957,8 @@
         const block = project.remaining && !sameAsLatest ? '<p class="block">' + esc(project.remaining) + "</p>" : "";
         const done = project.done ? "<details><summary>آنچه انجام شده</summary><p>" + esc(project.done) + "</p></details>" : "";
         const single = count < 2 ? '<p class="platform">یک فرآیند مستقل</p>' : "";
-        return '<article class="card" id="project-' + esc(project.id) + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + projectEditor(project, latest) + "</div>" + status + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div><div class="pct">' + fa(progress) + "٪</div>" + renderProcessList(project) + fresh + block + link + done + "</article>";
+        const progressEdit = '<label class="pct-edit admin-only"><input type="text" inputmode="numeric" data-project-progress="' + esc(project.id) + '" value="' + progress + '" aria-label="درصد پیشرفت" /><span>٪</span></label><div class="pct view-only">' + fa(progress) + "٪</div>";
+        return '<article class="card" id="project-' + esc(project.id) + '"><div class="card-top"><div><h3>' + esc(project.name) + '</h3><p class="platform">' + esc(project.platform || "") + "</p>" + single + projectEditor(project, latest) + "</div>" + status + '</div><div class="track"><div class="fill ' + tone + '" style="width:' + progress + '%"></div></div>' + progressEdit + renderProcessList(project) + fresh + block + link + done + "</article>";
       }
 
       function matchProcess(project, name) {
@@ -957,7 +980,7 @@
       function projectEditor(project, latest) {
         if (!isAdminView) return "";
         if (editingProjectId !== project.id) {
-          return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-project="' + esc(project.id) + '">ویرایش عنوان و توضیح</button></div>';
+          return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-project="' + esc(project.id) + '">ویرایش عنوان، توضیح و پیشرفت</button></div>';
         }
         const pieces = [].concat(project.processes || []).map((item, index) =>
           '<label class="field-label">عنوان فرآیند</label><input type="text" data-proc-rename="' + esc(project.id) + '" data-slot="' + index + '" value="' + esc(item.name || "") + '" />'
@@ -968,7 +991,8 @@
         const report = latest
           ? '<label class="field-label">آخرین گزارش</label><textarea data-project-report="' + esc(project.id) + '">' + esc(latest.text || "") + "</textarea>"
           : "";
-        return '<div class="project-edit admin-only"><label class="field-label">عنوان پروژه</label><input type="text" data-project-name="' + esc(project.id) + '" value="' + esc(project.name) + '" /><label class="field-label">توضیح</label><textarea data-project-desc="' + esc(project.id) + '">' + esc(project.remaining || (latest && latest.text) || "") + "</textarea>" + report + pieces + target + '<div class="note-actions"><button class="mini" type="button" data-save-project="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project>انصراف</button></div></div>';
+        const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
+        return '<div class="project-edit admin-only"><label class="field-label">عنوان پروژه</label><input type="text" data-project-name="' + esc(project.id) + '" value="' + esc(project.name) + '" /><label class="field-label">درصد پیشرفت</label><input type="text" inputmode="numeric" data-project-progress-form="' + esc(project.id) + '" value="' + progress + '" /><label class="field-label">توضیح</label><textarea data-project-desc="' + esc(project.id) + '">' + esc(project.remaining || (latest && latest.text) || "") + "</textarea>" + report + pieces + target + '<div class="note-actions"><button class="mini" type="button" data-save-project="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project>انصراف</button></div></div>';
       }
       function saveProjectFields(projectId) {
         if (!isAdminView) return;
@@ -976,11 +1000,15 @@
         const nameField = document.querySelector('input[data-project-name="' + projectId + '"]');
         const descField = document.querySelector('textarea[data-project-desc="' + projectId + '"]');
         const reportField = document.querySelector('textarea[data-project-report="' + projectId + '"]');
+        const progressField = document.querySelector('input[data-project-progress-form="' + projectId + '"]');
         const name = nameField ? nameField.value.trim() : "";
+        const nextProgress = progressField ? clampProgress(progressField.value) : Math.max(0, Math.min(100, Math.round(Number(project && project.progress) || 0)));
         if (!project || !name) { showToast("عنوان پروژه خالی است."); return; }
+        if (nextProgress == null) { showToast("درصد پیشرفت باید عددی بین ۰ تا ۱۰۰ باشد."); return; }
         rememberUndo();
         const oldName = project.name;
         project.name = name;
+        project.progress = nextProgress;
         project.remaining = descField ? descField.value.trim() : project.remaining;
         const latest = (project.updates || [])[0];
         if (latest && reportField) {
@@ -1012,7 +1040,26 @@
         editingProjectId = "";
         saveDraft();
         render();
-        showToast("عنوان و توضیح ذخیره شد.");
+        showToast("عنوان، توضیح و پیشرفت ذخیره شد.");
+        publishToSite();
+      }
+      function saveProjectProgress(projectId, raw) {
+        if (!isAdminView) return;
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        if (!project) return;
+        const next = clampProgress(raw);
+        if (next == null) {
+          showToast("درصد پیشرفت باید عددی بین ۰ تا ۱۰۰ باشد.");
+          render();
+          return;
+        }
+        const current = Math.max(0, Math.min(100, Math.round(Number(project.progress) || 0)));
+        if (next === current) return;
+        rememberUndo();
+        project.progress = next;
+        saveDraft();
+        render();
+        showToast("پیشرفت ذخیره شد.");
         publishToSite();
       }
       function toneForStatus(label, fallbackTone) {
@@ -2487,6 +2534,11 @@
           render();
           return;
         }
+        const progressPick = event.target.closest("[data-project-progress]");
+        if (progressPick) {
+          saveProjectProgress(progressPick.getAttribute("data-project-progress"), progressPick.value);
+          return;
+        }
         const targetPick = event.target.closest("[data-target]");
         if (targetPick && targetPick.closest("#preview")) {
           retargetPreview(targetPick);
@@ -2558,6 +2610,7 @@
         }
         const jump = event.target.closest("[data-jump]");
         if (jump) {
+          if (event.target.closest("[data-project-progress], .pct-edit")) return;
           event.preventDefault();
           jumpToProject(jump.getAttribute("data-jump"));
           return;
