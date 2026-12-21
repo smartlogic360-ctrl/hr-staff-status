@@ -92,7 +92,9 @@
     else if (/منتظر مدیر|نظر مدیر|پلن مدیر|همسویی با مدیر|تصمیم مدیر|جلسه با مدیر|ابلاغ پلن/.test(clean) && !/برگزار شد/.test(clean)) {
       tone = "violet";
       needsManager = true;
-    } else if (/گیر|بلوکه|متوقف|معلق|هنوز|منتظر|نشده|معطل/.test(clean)) tone = "amber";
+    } else if (/معلق|پاز|پندینگ|تعلیق|فعلا متوقف|موقتا متوقف/.test(clean)) tone = "slate";
+    else if (/متوقف|کنسل|لغو|بلوکه/.test(clean)) tone = "rose";
+    else if (/گیر|هنوز|منتظر|نشده|معطل/.test(clean)) tone = "amber";
     else if (/تست|جلسه|در حال|شروع|انجام شد|برگزار/.test(clean)) tone = "blue";
 
     let statusText = null;
@@ -408,7 +410,7 @@
     const commanded = clean.match(/وضعیت(?:ش|شو)?\s*(?:رو|را)?\s*(?:عوض کن(?:\s+به)?|تغییر بده(?:\s+به)?|بکن(?:\s+به)?|کن(?:\s+به)?|بگذار|بذار|شد|بشه|به)\s+([^،.]{2,40})/);
     if (commanded) return canonicalStatus(commanded[1], "");
     if (/لانچ شد|لانچ‌شده|لانچ شده/.test(clean) && !/نشده|هنوز/.test(clean)) return "در حال اجرا";
-    const named = clean.match(/وضعیت(?:ش|شو)?\s+(?:رو\s+|را\s+)?(?:به\s+)?(در حال اجرا|در حال بررسی|نیازمند پیگیری از شخص دیگر|منتظر تصمیم مدیر|متوقف|انجام شد|در حال انجام|در حال اصلاح فرآیند|در حال تحلیل|تست ذینفعان|گیرکرده|گیر کرده|منتظر انتشار|منتظر مدیر|لانچ‌شده|لانچ شده)/);
+    const named = clean.match(/وضعیت(?:ش|شو)?\s+(?:رو\s+|را\s+)?(?:به\s+)?(در حال اجرا|در حال بررسی|نیازمند پیگیری از شخص دیگر|نیازمند پیگیری|منتظر تصمیم مدیر|معلق|متوقف|انجام شد|در حال انجام|در حال اصلاح فرآیند|در حال تحلیل|تست ذینفعان|گیرکرده|گیر کرده|منتظر انتشار|منتظر مدیر|لانچ‌شده|لانچ شده)/);
     return named ? canonicalStatus(named[1], "") : "";
   }
 
@@ -426,12 +428,15 @@
       tone = "violet";
       status = "منتظر تصمیم مدیر";
       needsManager = true;
+    } else if (/معلق|پاز|پندینگ|تعلیق|فعلا متوقف|موقتا متوقف/.test(s)) {
+      tone = "slate";
+      status = "معلق";
+    } else if (/متوقف|کنسل|لغو|بلوکه/.test(s)) {
+      tone = "rose";
+      status = "متوقف";
     } else if (/پیگیری|منتظر اعلام|پرفورمر|ایمیل زده|از خانم|از آقای|از تیم|از واحد|از فرناز|از مبینا/.test(s)) {
       tone = "amber";
-      status = "نیازمند پیگیری از شخص دیگر";
-    } else if (/متوقف|بلوکه|معلق|تاخیر|تأخیر|گیرکرده|گیر کرده|(?:^|[^پ])گیر/.test(s)) {
-      tone = "amber";
-      status = "متوقف";
+      status = "نیازمند پیگیری";
     } else if (/بررسی|تحلیل|مطالعه|خوانده|جمعبندی|دستورالعمل|در دست نیست|اطلاعاتی/.test(s)) {
       tone = "blue";
       status = "در حال بررسی";
@@ -493,11 +498,12 @@
   function canonicalStatus(label, fallback) {
     const text = norm(label);
     if (!text) return fallback || "در حال بررسی";
-    if (/انجام شد|تمام شد|بسته شد/.test(text) && !/نشده|هنوز/.test(text)) return "انجام شد";
+    if (/انجام شد|تمام شد|بسته شد/.test(text) && !/نشده|هنوز|پیگیری/.test(text)) return "انجام شد";
+    if (/معلق|پاز|pause|pending|پندینگ|تعلیق|فعلا متوقف|موقتا متوقف|کنار گذاشته/.test(text)) return "معلق";
+    if (/متوقف|کنسل|لغو|بلوکه/.test(text)) return "متوقف";
     if (/در حال اجرا|در حال انجام|لانچ|اصلاح فرآیند|تحویل|handover|پیاده/.test(text)) return "در حال اجرا";
     if (/منتظر\s*(?:تصمیم\s*)?مدیر|نظر مدیر|منتظر\s*(?:تایید|تأیید)|پلن مدیر|جلسه همسویی|پلن پیاده|منتظر پلن/.test(text)) return "منتظر تصمیم مدیر";
-    if (/پیگیری|منتظر اعلام|پرفورمر|منتظر انتشار|انتظار انتشار|انتشار دستورالعمل/.test(text)) return "نیازمند پیگیری از شخص دیگر";
-    if (/متوقف|بلوکه|معلق|گیرکرده|گیر کرده|(?:^|[^پ])گیر/.test(text)) return "متوقف";
+    if (/پیگیری|منتظر اعلام|پرفورمر|منتظر انتشار|انتظار انتشار|انتشار دستورالعمل/.test(text)) return "نیازمند پیگیری";
     if (/بررسی|تحلیل|ذینفع|uat|تعریف شده/.test(text)) return "در حال بررسی";
     return fallback || "در حال بررسی";
   }
@@ -506,8 +512,10 @@
     const text = canonicalStatus(label, "");
     if (text === "در حال اجرا" || text === "انجام شد") return "green";
     if (text === "منتظر تصمیم مدیر") return "violet";
-    if (text === "متوقف" || text === "نیازمند پیگیری از شخص دیگر") return "amber";
-    if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet") return fallback;
+    if (text === "نیازمند پیگیری") return "amber";
+    if (text === "معلق") return "slate";
+    if (text === "متوقف") return "rose";
+    if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet" || fallback === "slate" || fallback === "rose") return fallback;
     return "blue";
   }
 

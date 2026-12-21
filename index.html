@@ -30,6 +30,10 @@
       --stuck-bg: #fff4e4;
       --wait: #6941c6;
       --wait-bg: #f3eefe;
+      --hold: #475569;
+      --hold-bg: #eef2f6;
+      --stop: #be123c;
+      --stop-bg: #fff1f2;
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
@@ -45,7 +49,7 @@
     button, label.btn { cursor: pointer; }
     label.btn { display: inline-block; }
     a { color: var(--flow); }
-    .wrap { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
+    .wrap { width: min(1680px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 64px; }
     header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 24px; align-items: flex-end; margin-bottom: 18px; }
     .identity { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 10px; }
     .person {
@@ -83,7 +87,7 @@
     .band-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 12px; }
     .band-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
     .band-note { margin: 0; color: var(--muted); font-size: 13px; }
-    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
     button.kpi { width: 100%; cursor: pointer; text-align: right; }
     button.kpi:hover { background: #f3f2ee; }
     button.kpi.on { box-shadow: inset 0 0 0 2px var(--ink); }
@@ -103,7 +107,45 @@
     .kpi b { display: block; font-size: 26px; line-height: 1; font-weight: 700; }
     .kpi span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
     .kpi.wait { background: var(--wait-bg); border-color: #ddd0f5; }
-    .overview { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+    .overview { display: block; }
+    .board-tools { display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+    .filter-chip, .sort-box select {
+      border: 1px solid var(--line); background: #fff; color: var(--ink);
+      border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700;
+    }
+    .filter-chip b { margin-right: 6px; font-size: 14px; }
+    .filter-chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .sort-box { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .mix { display: flex; height: 18px; border-radius: 99px; overflow: hidden; background: #eeeae4; }
+    .mix button { display: block; height: 100%; border: 0; padding: 0; min-width: 8px; background: #cfcabe; }
+    .mix .ok { background: var(--ok); }
+    .mix .flow { background: var(--flow); }
+    .mix .stuck { background: var(--stuck); }
+    .mix .wait { background: var(--wait); }
+    .mix .hold { background: var(--hold); }
+    .mix .stop { background: var(--stop); }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+    .legend button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: transparent; border-radius: 999px; padding: 4px 8px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); }
+    .legend button.on { border-color: var(--ink); }
+    .legend i { width: 8px; height: 8px; border-radius: 99px; background: #cfcabe; }
+    .legend i.ok { background: var(--ok); }
+    .legend i.flow { background: var(--flow); }
+    .legend i.stuck { background: var(--stuck); }
+    .legend i.wait { background: var(--wait); }
+    .legend i.hold { background: var(--hold); }
+    .legend i.stop { background: var(--stop); }
+    .board { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+    .board-row { display: grid; grid-template-columns: minmax(180px, 1.3fr) 148px minmax(120px, .7fr) minmax(220px, 1.6fr) 132px; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+    .board-when { white-space: nowrap; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .board-row:last-child { border-bottom: 0; }
+    .board-row.head { background: #fafaf8; color: var(--muted); font-size: 12px; font-weight: 700; }
+    .board-row:not(.head):hover { background: #f7f6f3; }
+    .board-row strong { display: block; font-size: 14px; font-weight: 700; }
+    .board-row small { display: block; color: var(--muted); font-size: 11px; font-weight: 600; }
+    .board-progress { height: 8px; border-radius: 99px; background: #eeeae4; overflow: hidden; }
+    .board-progress span { display: block; height: 100%; }
+    .board-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
     .donut { position: relative; width: 168px; height: 168px; margin: 8px auto 0; }
     .donut svg { width: 100%; height: 100%; display: block; }
     .donut-center {
@@ -175,9 +217,9 @@
     .ok i, .fill.ok { background: var(--ok); }
     .flow i, .fill.flow { background: var(--flow); }
     .stuck i, .fill.stuck { background: var(--stuck); }
-    .wait i, .fill.wait { background: var(--wait); }
-    .mix { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: #eeeae4; margin: 0 0 12px; }
-    .mix span { display: block; height: 100%; }
+    .wait i, .fill.wait, .mix .wait, .legend .wait { background: var(--wait); }
+    .hold i, .fill.hold, .mix .hold, .legend .hold { background: var(--hold); }
+    .stop i, .fill.stop, .mix .stop, .legend .stop { background: var(--stop); }
     .split { display: grid; grid-template-columns: 1.35fr 0.85fr; gap: 16px; align-items: start; }
     .panel { padding: 16px 18px 14px; }
     .panel h2, .group-title { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
@@ -204,6 +246,8 @@
     .bar .track.flow { background: var(--flow-bg); }
     .bar .track.stuck { background: var(--stuck-bg); }
     .bar .track.wait { background: var(--wait-bg); }
+    .bar .track.hold { background: var(--hold-bg); }
+    .bar .track.stop { background: var(--stop-bg); }
     .bar .track .fill { position: absolute; right: 0; bottom: 0; height: 4px; top: auto; }
     .track-label {
       position: relative; z-index: 1; min-width: 0; padding: 0 12px;
@@ -230,6 +274,8 @@
     .pill.flow { background: var(--flow-bg); color: var(--flow); }
     .pill.stuck { background: var(--stuck-bg); color: var(--stuck); }
     .pill.wait { background: var(--wait-bg); color: var(--wait); }
+    .pill.hold { background: var(--hold-bg); color: var(--hold); }
+    .pill.stop { background: var(--stop-bg); color: var(--stop); }
     .card .track { margin: 12px 0 6px; }
     .block { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
     .effort { margin: 10px 0 0; font-size: 13px; font-weight: 600; }
@@ -248,6 +294,8 @@
     .proc.flow { border-right-color: var(--flow); }
     .proc.stuck { border-right-color: var(--stuck); }
     .proc.wait { border-right-color: var(--wait); }
+    .proc.hold { border-right-color: var(--hold); }
+    .proc.stop { border-right-color: var(--stop); }
     .proc strong { font-weight: 700; }
     .proc p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
     .n, .kid-n { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 6px; border-radius: 7px; background: #f3f2ee; color: var(--ink); font-size: 12px; font-weight: 700; }
@@ -257,6 +305,8 @@
     .proc-mini.flow { border-right-color: var(--flow); }
     .proc-mini.stuck { border-right-color: var(--stuck); }
     .proc-mini.wait { border-right-color: var(--wait); }
+    .proc-mini.hold { border-right-color: var(--hold); }
+    .proc-mini.stop { border-right-color: var(--stop); }
     .proc-mini strong { font-size: 13px; font-weight: 700; }
     .note { margin: 10px 0 0; padding: 10px 12px; background: #f7f6f3; border-radius: 12px; font-size: 14px; }
     .note-actions, .preview-actions { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; }
@@ -319,12 +369,14 @@
     html.share .admin-only { display: none !important; }
     @media (max-width: 980px) {
       .signals, .kpis { grid-template-columns: 1fr 1fr; }
-      .overview { grid-template-columns: 1fr; }
+      .overview { display: block; }
+      .board-row { grid-template-columns: 1fr; gap: 4px; }
       .band-head { flex-wrap: wrap; }
     }
     @media (max-width: 800px) {
       header, .who { text-align: right; }
-      header, .signals, .kpis, .overview, .split, .cards { display: grid; grid-template-columns: 1fr; }
+      header, .signals, .overview, .split, .cards { display: grid; grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: 1fr 1fr; }
       .identity { display: grid; grid-template-columns: 1fr; }
       .actions { justify-content: flex-start; }
       .card-top { flex-direction: column; align-items: stretch; }
@@ -373,14 +425,23 @@
     <section class="status-band" aria-label="نمای کار">
       <div class="band-head">
         <h2>نمای کار</h2>
-        <p class="band-note">همه کارها اینجاست. هر پروژه یک سهم از حجم کار است؛ روی نام بزن تا جزئیات و تاریخچه‌اش را ببینی.</p>
+        <p class="band-note">با یک نگاه وضعیت، تعداد و کار مانده را ببین. فیلتر و مرتب‌سازی روی همین فهرست اعمال می‌شود.</p>
       </div>
       <div class="kpis" id="kpis"></div>
-      <div id="kpiDetail"></div>
-      <div class="overview">
-        <div id="donut"></div>
-        <div id="plate"></div>
+      <div id="statusMix"></div>
+      <div class="board-tools">
+        <div class="filters" id="statusFilters"></div>
+        <label class="sort-box">مرتب‌سازی
+          <select id="boardSort">
+            <option value="status">وضعیت</option>
+            <option value="name">نام</option>
+            <option value="progress">پیشرفت</option>
+            <option value="updated">آخرین گزارش</option>
+          </select>
+        </label>
       </div>
+      <div id="board"></div>
+      <div id="kpiDetail"></div>
       <div class="days" id="days"></div>
     </section>
     <section class="panel" id="chart"></section>
@@ -419,7 +480,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261221f"></script>
+  <script src="interpret.js?v=20261221g"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -435,11 +496,14 @@
       const STATUS_OPTIONS = [
         { label: "در حال اجرا", tone: "green" },
         { label: "در حال بررسی", tone: "blue" },
-        { label: "نیازمند پیگیری از شخص دیگر", tone: "amber" },
+        { label: "نیازمند پیگیری", tone: "amber" },
         { label: "منتظر تصمیم مدیر", tone: "violet" },
-        { label: "متوقف", tone: "amber" },
+        { label: "معلق", tone: "slate" },
+        { label: "متوقف", tone: "rose" },
         { label: "انجام شد", tone: "green" }
       ];
+      const STATUS_RANK = {};
+      STATUS_OPTIONS.forEach((item, index) => { STATUS_RANK[item.label] = index; });
       const SIGNALS = [
         { id: "ok", label: "در حال اجرا" },
         { id: "flow", label: "در حال بررسی" },
@@ -497,10 +561,7 @@
       }
       function toneOf(project) {
         if (!project) return "flow";
-        if (project.needsManager || project.statusTone === "violet") return "wait";
-        if (project.statusTone === "amber") return "stuck";
-        if (project.statusTone === "green") return "ok";
-        return "flow";
+        return toneClass(toneForStatus(project.statusText, project.statusTone));
       }
       function showToast(message) {
         const el = document.getElementById("toast");
@@ -597,6 +658,8 @@
         if (tone === "green") return "ok";
         if (tone === "amber") return "stuck";
         if (tone === "violet") return "wait";
+        if (tone === "slate") return "hold";
+        if (tone === "rose") return "stop";
         return "flow";
       }
       function projectPieces(project) {
@@ -650,7 +713,6 @@
         }
         return html;
       }
-      const SLICE_COLORS = ["#1d5cbf", "#0f766e", "#b45309", "#6d28d9", "#0e7490", "#9a3412", "#3f6212", "#4338ca", "#a16207", "#be123c", "#0369a1", "#475569"];
       function clipText(text, limit) {
         const clean = String(text || "").replace(/\s+/g, " ").trim();
         if (clean.length <= limit) return clean;
@@ -675,35 +737,56 @@
         rows.sort((a, b) => String(reportWhen(b.update)).localeCompare(String(reportWhen(a.update)), "fa"));
         return rows;
       }
-      function renderDonut(projects) {
-        const n = projects.length;
-        if (!n) return '<p class="quiet-line">کاری ثبت نشده است.</p>';
-        const radius = 42;
-        const circ = 2 * Math.PI * radius;
-        let offset = 0;
-        const slices = projects.map((project, index) => {
-          const length = circ / n;
-          const gap = n > 1 ? Math.min(2.4, length * 0.12) : 0;
-          const dash = Math.max(length - gap, 0.5);
-          const color = SLICE_COLORS[index % SLICE_COLORS.length];
-          const circle = '<circle cx="60" cy="60" r="' + radius + '" fill="none" stroke="' + color + '" stroke-width="14" stroke-dasharray="' + dash.toFixed(2) + ' ' + (circ - dash).toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '"><title>' + esc(project.name) + '</title></circle>';
-          offset += length;
-          return '<a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '">' + circle + "</a>";
-        }).join("");
-        return '<div class="donut"><svg viewBox="0 0 120 120" role="img" aria-label="حجم کار باز">' +
-          '<g transform="rotate(-90 60 60)">' + slices + "</g></svg>" +
-          '<div class="donut-center"><b>' + fa(n) + '</b><span>کار باز</span></div></div>' +
-          '<p class="donut-caption">هر تکه یک پروژه است</p>';
+      function projectStamp(project) {
+        const latest = (project.updates || [])[0];
+        return latest ? String(latest.date || "") + " " + String(latest.time || "") : "";
       }
-      function renderPlate(projects) {
-        if (!projects.length) return "";
-        const rows = projects.map((project) => {
-          const latest = (project.updates || [])[0];
-          const line = clipText(project.remaining || (latest && latest.text) || project.statusText || "", 120);
-          const when = latest ? reportWhen(latest) : "";
-          return '<a href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><strong>' + esc(project.name) + "</strong><p>" + esc(project.statusText || "بدون وضعیت") + (line ? " — " + esc(line) : "") + "</p>" + (when ? "<time>آخرین گزارش: " + esc(when) + "</time>" : "<time>هنوز گزارشی ثبت نشده</time>") + "</a>";
+      function matchesBoard(project) {
+        const status = standardStatus(project.statusText);
+        if (!boardFilter || boardFilter === "all") return true;
+        if (boardFilter === "open") return status !== "انجام شد";
+        if (boardFilter === "done") return status === "انجام شد";
+        return status === boardFilter;
+      }
+      function visibleProjects() {
+        const list = (state.projects || []).filter(matchesBoard);
+        list.sort((a, b) => {
+          if (boardSort === "name") return String(a.name || "").localeCompare(String(b.name || ""), "fa");
+          if (boardSort === "progress") return (Number(b.progress) || 0) - (Number(a.progress) || 0);
+          if (boardSort === "updated") return projectStamp(b).localeCompare(projectStamp(a), "fa");
+          const rankA = STATUS_RANK[standardStatus(a.statusText)];
+          const rankB = STATUS_RANK[standardStatus(b.statusText)];
+          return (rankA == null ? 99 : rankA) - (rankB == null ? 99 : rankB) || String(a.name || "").localeCompare(String(b.name || ""), "fa");
+        });
+        return list;
+      }
+      function renderStatusMix(projects) {
+        const total = projects.length || 1;
+        const counts = STATUS_OPTIONS.map((item) => ({
+          label: item.label,
+          tone: toneClass(item.tone),
+          count: projects.filter((project) => standardStatus(project.statusText) === item.label).length
+        })).filter((item) => item.count);
+        const bar = counts.map((item) => '<button type="button" class="' + item.tone + '" data-filter="' + esc(item.label) + '" style="width:' + (item.count / total * 100).toFixed(2) + '%" title="' + esc(item.label) + " · " + fa(item.count) + '"></button>').join("");
+        const legend = STATUS_OPTIONS.map((item) => {
+          const count = projects.filter((project) => standardStatus(project.statusText) === item.label).length;
+          return '<button type="button" data-filter="' + esc(item.label) + '" class="' + (boardFilter === item.label ? "on" : "") + '"><i class="' + toneClass(item.tone) + '"></i>' + esc(item.label) + " · " + fa(count) + "</button>";
         }).join("");
-        return '<div class="plate-head"><h3>پیش رو</h3><span class="band-note">' + fa(projects.length) + " کار</span></div><div class=\"plate-list\">" + rows + "</div>";
+        return '<div class="mix" role="img" aria-label="توزیع وضعیت پروژه‌ها">' + bar + '</div><div class="legend">' + legend + "</div>";
+      }
+      function renderBoard(projects) {
+        if (!projects.length) return '<p class="quiet-line">با این فیلتر پروژه‌ای نیست.</p>';
+        const head = '<div class="board-row head"><span>پروژه</span><span>وضعیت</span><span>پیشرفت</span><span>آخرین نکته</span><span>آخرین گزارش</span></div>';
+        const rows = projects.map((project) => {
+          const status = standardStatus(project.statusText);
+          const tone = toneOf(project);
+          const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
+          const latest = (project.updates || [])[0];
+          const note = clipText(project.remaining || (latest && latest.text) || "", 90);
+          const when = latest ? reportWhen(latest) : "بدون گزارش";
+          return '<a class="board-row" href="#project-' + esc(project.id) + '" data-jump="' + esc(project.id) + '"><span><strong>' + esc(project.name) + "</strong><small>" + esc(project.platform || "") + '</small></span><span class="pill ' + tone + '">' + esc(status) + '</span><span><div class="board-progress"><span class="fill ' + tone + '" style="width:' + progress + '%"></span></div><small>' + fa(progress) + '٪</small></span><span class="board-note">' + esc(note || "—") + '</span><span class="board-when">' + esc(when) + "</span></a>";
+        }).join("");
+        return '<div class="board">' + head + rows + "</div>";
       }
       function renderDays(today) {
         const rows = collectReports();
@@ -763,15 +846,33 @@
         const projects = state.projects || [];
         const today = getNowJalali().shortDate;
         const todayCount = kpiItems("today", projects, today).length;
-        const waiting = kpiItems("wait", projects, today).length;
-        const button = (kind, count, label, extra) => '<button type="button" class="kpi' + (extra ? " " + extra : "") + (openKpi === kind ? " on" : "") + '" data-kpi="' + kind + '"><b>' + fa(count) + "</b><span>" + label + "</span></button>";
+        const openCount = projects.filter((project) => standardStatus(project.statusText) !== "انجام شد").length;
+        const doneCount = projects.filter((project) => standardStatus(project.statusText) === "انجام شد").length;
+        const holdCount = projects.filter((project) => standardStatus(project.statusText) === "معلق").length;
+        const button = (kind, count, label, extra) => '<button type="button" class="kpi' + (extra ? " " + extra : "") + (boardFilter === kind || openKpi === kind ? " on" : "") + '" data-kpi="' + kind + '"><b>' + fa(count) + "</b><span>" + label + "</span></button>";
         document.getElementById("kpis").innerHTML =
-          button("open", projects.length, "کار باز") +
-          button("today", todayCount, "ثبت امروز") +
-          button("wait", waiting, "منتظر تصمیم مدیر", "wait");
+          button("all", projects.length, "همه پروژه‌ها") +
+          button("open", openCount, "هنوز باز") +
+          button("done", doneCount, "انجام شد") +
+          button("معلق", holdCount, "معلق") +
+          button("today", todayCount, "ثبت امروز");
+        document.getElementById("statusMix").innerHTML = renderStatusMix(projects);
+        const filters = [
+          { id: "all", label: "همه" },
+          { id: "open", label: "باز" },
+          { id: "done", label: "انجام‌شده" }
+        ].concat(STATUS_OPTIONS.map((item) => ({ id: item.label, label: item.label })));
+        document.getElementById("statusFilters").innerHTML = filters.map((item) => {
+          const count = item.id === "all" ? projects.length
+            : item.id === "open" ? openCount
+            : item.id === "done" ? doneCount
+            : projects.filter((project) => standardStatus(project.statusText) === item.id).length;
+          return '<button type="button" class="filter-chip' + (boardFilter === item.id ? " on" : "") + '" data-filter="' + esc(item.id) + '">' + esc(item.label) + " <b>" + fa(count) + "</b></button>";
+        }).join("");
+        const sort = document.getElementById("boardSort");
+        if (sort && sort.value !== boardSort) sort.value = boardSort;
+        document.getElementById("board").innerHTML = renderBoard(visibleProjects());
         renderKpiDetail(projects, today);
-        document.getElementById("donut").innerHTML = renderDonut(projects);
-        document.getElementById("plate").innerHTML = renderPlate(projects);
         document.getElementById("days").innerHTML = renderDays(today);
       }
       function render() {
@@ -788,7 +889,8 @@
         if (undoBtn) undoBtn.disabled = !(state.undoStack && state.undoStack.length);
         renderOverview();
 
-        const bars = state.projects.map((project) => {
+        const shown = visibleProjects();
+        const bars = shown.map((project) => {
           const tone = toneOf(project);
           const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
           const count = processCount(project);
@@ -805,7 +907,7 @@
 
         const groups = state.groups && state.groups.length ? state.groups : [{ id: "ongoing", title: "پروژه‌ها" }];
         document.getElementById("projects").innerHTML = groups.map((group) => {
-          const list = state.projects.filter((project) => project.group === group.id);
+          const list = shown.filter((project) => project.group === group.id);
           if (!list.length) return "";
           return '<div class="group"><h2 class="group-title">' + esc(GROUP_LABEL[group.id] || group.title) + '</h2><div class="cards">' + list.map(renderCard).join("") + "</div></div>";
         }).join("");
@@ -850,6 +952,8 @@
       let editingProjectNote = "";
       let editingProjectId = "";
       let openKpi = "";
+      let boardFilter = "all";
+      let boardSort = "status";
       function projectEditor(project, latest) {
         if (!isAdminView) return "";
         if (editingProjectId !== project.id) {
@@ -915,7 +1019,7 @@
         const standard = standardStatus(label);
         const found = STATUS_OPTIONS.find((item) => item.label === standard);
         if (found) return found.tone;
-        if (["green", "blue", "amber", "violet"].indexOf(fallbackTone) >= 0) return fallbackTone;
+        if (["green", "blue", "amber", "violet", "slate", "rose"].indexOf(fallbackTone) >= 0) return fallbackTone;
         return "blue";
       }
       function statusOptions(current) {
@@ -1571,8 +1675,8 @@
           "- updateText گزارش ویرایش‌شده است، نه عین حرف ویس. آن را به یک تا سه جمله کوتاه، خلاصه و رسمی تبدیل کن. عدد، نام، مهلت و نتیجه را نگه دار و چیزی که گفته نشده اضافه نکن. لحن محاوره، اول‌شخص و پرکننده‌هایی مثل «من»، «دارم»، «میخوام»، «آپدیت بدم»، «در خصوص»، «خب» و «ببین» نباید در گزارش بماند.",
           "- اگر آن بخش فقط درباره یک فرآیند از فهرست همان پروژه است، processName همان نام فرآیند و processNote همان بازنویسی باشد. اگر چند فرآیند گفت یا حرف درباره کل پروژه است، processName و processNote خالی باشند و گزارش در updateText بماند.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
-          "- وضعیت هر پروژه فقط یکی از این شش مورد است: در حال اجرا، در حال بررسی، نیازمند پیگیری از شخص دیگر، منتظر تصمیم مدیر، متوقف، انجام شد. newStatusText را از روی همان تسک اعلام‌شده انتخاب کن.",
-          "- newStatusTone یکی از green، blue، amber، violet. green یعنی در حال اجرا یا انجام شد. blue یعنی در حال بررسی. amber یعنی پیگیری از شخص دیگر یا متوقف. violet یعنی منتظر تصمیم مدیر.",
+          "- وضعیت هر پروژه فقط یکی از این هفت مورد است: در حال اجرا، در حال بررسی، نیازمند پیگیری، منتظر تصمیم مدیر، معلق، متوقف، انجام شد. معلق یعنی پروژه تعریف شده ولی فعلاً پاز است و بعداً ادامه پیدا می‌کند. متوقف یعنی توقف کامل. newStatusText را از روی همان تسک اعلام‌شده انتخاب کن.",
+          "- newStatusTone یکی از green، blue، amber، violet، slate، rose. green یعنی در حال اجرا یا انجام شد. blue یعنی در حال بررسی. amber یعنی نیازمند پیگیری. violet یعنی منتظر تصمیم مدیر. slate یعنی معلق. rose یعنی متوقف.",
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
           "- پروژه جدید را فقط با type=create_project برگردان و برای همان حرف هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال بررسی\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"بازنویسی فقط همان بخش\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال بررسی\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
@@ -2378,6 +2482,11 @@
         paintPreview("");
       });
       document.addEventListener("change", (event) => {
+        if (event.target && event.target.id === "boardSort") {
+          boardSort = event.target.value || "status";
+          render();
+          return;
+        }
         const targetPick = event.target.closest("[data-target]");
         if (targetPick && targetPick.closest("#preview")) {
           retargetPreview(targetPick);
@@ -2406,15 +2515,24 @@
         publishToSite();
       });
       document.addEventListener("click", (event) => {
+        const filter = event.target.closest("[data-filter]");
+        if (filter) {
+          const next = filter.getAttribute("data-filter") || "all";
+          boardFilter = boardFilter === next ? "all" : next;
+          openKpi = "";
+          render();
+          return;
+        }
         const kpi = event.target.closest("[data-kpi]");
         if (kpi) {
           const kind = kpi.getAttribute("data-kpi");
-          openKpi = openKpi === kind ? "" : kind;
+          if (kind === "today") {
+            openKpi = openKpi === "today" ? "" : "today";
+          } else {
+            boardFilter = boardFilter === kind ? "all" : kind;
+            openKpi = "";
+          }
           render();
-          const box = document.getElementById("kpiDetail");
-          const links = box ? box.querySelectorAll("[data-jump]") : [];
-          if (links.length === 1) jumpToProject(links[0].getAttribute("data-jump"));
-          else if (box && openKpi) box.scrollIntoView({ behavior: "smooth", block: "nearest" });
           return;
         }
         const editCard = event.target.closest("[data-edit-project]");
@@ -2521,8 +2639,8 @@
         state = remote;
         if (isAdminView) {
           const draft = readDraft();
-          const remoteMigrated = remote.meta && remote.meta.headlineMigration === "20261221a";
-          const draftMigrated = draft && draft.meta && draft.meta.headlineMigration === "20261221a";
+          const remoteMigrated = remote.meta && remote.meta.headlineMigration === "20261221g";
+          const draftMigrated = draft && draft.meta && draft.meta.headlineMigration === "20261221g";
           if (draft && Array.isArray(draft.projects) && (draft.savedAt || 0) > (remote.savedAt || 0) && (!remoteMigrated || draftMigrated)) state = draft;
         }
         state.shareMode = !isAdminView;
