@@ -142,36 +142,105 @@
     return /منتظر مدیر|نظر مدیر|تصمیم مدیر|جلسه با مدیر|همسویی با مدیر|ابلاغ پلن/.test(norm(text));
   }
 
-  function polishReport(text) {
-    let s = norm(text).replace(/پروژههای/g, "پروژه‌های").replace(/جمعبندی/g, "جمع‌بندی");
+  function looksSpoken(text) {
+    const s = norm(text);
+    if (!s) return true;
+    return /(?:^|[\s،])(?:من|دارم|داریم|ببین|خب|آره|میخوام|می‌خوام|میکنم|می‌کنم|میکنیم|می‌کنیم|کنم|بکنم|بدم|بگم|کردم|کردیم|فرستادم|خوندم|گفتم|زدم|دادم|گرفتم|میتونم|می‌تونم|میتونن|می‌تونن|نمیتون|نمی‌تون)(?:[\s،.]|$)/.test(s)
+      || /(?:^|[\s،])(?:یه|رو|دیگه|الان|حالا|اینه که|باید .+?(?:کنم|بکنم|بدم|بگم|ببینم))(?:[\s،.]|$)/.test(s)
+      || /(?:می\s*کنم|می\s*شه|نمی\s*شه|انجام بدم)/.test(s);
+  }
+
+  function formalSentence(text) {
+    let s = norm(text);
     if (!s) return "";
     s = s
-      .replace(/^(خب|ببین|آره|سلام)[،.\s]+/g, "")
-      .replace(/من\s+(?:می\s*خوام|میخوام)\s+(?:یه\s+|یک\s+)?(?:آپدیت|گزارش)\s+(?:بدم|بگم|کنم)\s*/g, "")
-      .replace(/(?:یه|یک)\s+آپدیتی?\s+(?:بدم|بگم|کنم)\s*/g, "")
-      .replace(/(?:دوباره\s+)?(?:در خصوص|راجع به|درباره)\s+[^،.]{2,40}[،]\s*/g, "")
-      .replace(/(?:در خصوص|راجع به|درباره)\s+(?:یکی از\s+)?پروژه\s*ها[،]?\s*/g, "")
-      .replace(/(^|[\s،])(?:در خصوص|راجع به|درباره)\s+پروژه\s+\S+\s*/g, "$1")
-      .replace(/(?:صرف|فقط|تنها)\s+پروژه\s+/g, "")
-      .replace(/دوباره\s+مجدداً?\s+پیگیری کردم|مجدداً?\s+پیگیری کردم|دوباره\s+پیگیری کردم/g, "پیگیری مجدد انجام شد")
-      .replace(/از اون طرف/g, "")
+      .replace(/^(?:(?:خب|ببین|آره|سلام|باشه|حالا|الان)\s+)+/g, "")
+      .replace(/^(?:و\s+)?(?:بعدش|بعدیش|در نهایت)\s+/g, "")
+      .replace(/(?:^|[\s،])ببین(?=[\s،.]|$)/g, " ")
+      .replace(/دارم روش کار می\s*کنم|دارم روش کار میکنم|دارم روش کار می‌کنم/g, "کار روی آن در حال انجام است")
+      .replace(/دارم روش کار می کنم/g, "کار روی آن در حال انجام است")
+      .replace(/دارم روی (?:آن|اون|این) کار می\s*کنم/g, "کار روی آن در حال انجام است")
+      .replace(/دارم (?:روش|روی آن|روی اون) کار میکنم/g, "کار روی آن در حال انجام است")
+      .replace(/باید از (.+?) پیگیری کنم(?: ببینم کی می\s*تونن اطلاعات رو بدن| ببینم کی میتونن اطلاعات رو بدن)?/g, "پیگیری از $1 برای دریافت اطلاعات لازم است")
+      .replace(/باید از (.+?) پیگیری کنم(?: ببینم)?/g, "پیگیری از $1 لازم است")
+      .replace(/باید (.+?) را پیگیری کنم/g, "پیگیری $1 لازم است")
+      .replace(/باید (.+?) رو پیگیری کنم/g, "پیگیری $1 لازم است")
+      .replace(/باید (.+?) انجام بدم/g, "$1 باید انجام شود")
+      .replace(/(.+?) انجام بدم/g, "$1 باید انجام شود")
+      .replace(/فرصت داریم/g, "فرصت باقی است")
+      .replace(/ببینم کی می\s*تونن اطلاعات رو بدن|ببینم کی میتونن اطلاعات رو بدن|ببینم کی می‌توانند اطلاعات را بدهند/g, "زمان دریافت اطلاعات پیگیری می‌شود")
+      .replace(/کی می\s*تونن اطلاعات رو بدن|کی میتونن اطلاعات رو بدن/g, "زمان دریافت اطلاعات")
+      .replace(/اطلاعات تکمیلی هنوز کامل نشده/g, "اطلاعات تکمیلی هنوز کامل نشده است")
+      .replace(/هنوز کامل نشده(?! است)/g, "هنوز کامل نشده است")
+      .replace(/هنوز انجام نشده(?! است)/g, "هنوز انجام نشده است")
+      .replace(/هنوز نشده/g, "هنوز انجام نشده است")
+      .replace(/پیگیری مجدد کردم|دوباره پیگیری کردم|مجدداً? پیگیری کردم/g, "پیگیری مجدد انجام شد")
+      .replace(/ایمیل زدم/g, "ایمیل زده شد")
+      .replace(/فرستادم/g, "ارسال شد")
+      .replace(/ارسال کردم/g, "ارسال شد")
+      .replace(/خوندم/g, "خوانده شد")
+      .replace(/خواندم/g, "خوانده شد")
+      .replace(/گفتم/g, "اعلام شد")
+      .replace(/دیدم/g, "بررسی شد")
+      .replace(/گرفتم/g, "دریافت شد")
+      .replace(/نوشتم/g, "نوشته شد")
+      .replace(/آماده کردم/g, "آماده شد")
+      .replace(/انجام دادم/g, "انجام شد")
+      .replace(/بررسی کردم/g, "بررسی شد")
+      .replace(/پیگیری کردم/g, "پیگیری شد")
+      .replace(/تحویل دادم/g, "تحویل شد")
+      .replace(/جلسه گذاشتم/g, "جلسه گذاشته شد")
+      .replace(/برگزار کردم/g, "برگزار شد")
+      .replace(/منتظرم که تایید بدن|منتظرم تایید بدن/g, "منتظر تایید است")
       .replace(/گفتن که/g, "اعلام شد که")
       .replace(/گفتن/g, "اعلام شد")
+      .replace(/می\s*تونن/g, "می‌توانند")
+      .replace(/میتونن/g, "می‌توانند")
+      .replace(/می\s*تونم/g, "می‌توان")
+      .replace(/نمی\s*تونن/g, "نمی‌توانند")
       .replace(/منتشر می\s*شه/g, "منتشر می‌شود")
       .replace(/نمی\s*شه/g, "نمی‌شود")
       .replace(/می\s*شه/g, "می‌شود")
       .replace(/میشود/g, "می‌شود")
-      .replace(/الان هم از اون سه روز هم گذشته ولی/g, "مهلت سه روزه گذشته است اما")
-      .replace(/از اون سه روز هم گذشته/g, "مهلت سه روزه گذشته است")
-      .replace(/ولی /g, "اما ")
+      .replace(/میکنه/g, "می‌کند")
+      .replace(/میکنن/g, "می‌کنند")
+      .replace(/میکنم/g, "می‌شود")
+      .replace(/می کنم/g, "می‌شود")
+      .replace(/می\s*کنم/g, "می‌شود")
+      .replace(/(^|[\s،])رو(?=[\s،.]|$)/g, "$1را")
+      .replace(/(^|[\s،])یه(?=[\s،])/g, "$1یک")
+      .replace(/(^|[\s،])اون(?=[\s،.]|$)/g, "$1آن")
+      .replace(/(^|[\s،])اینا(?=[\s،.]|$)/g, "$1این‌ها")
       .replace(/دیگه/g, "دیگر")
-      .replace(/اعلام شد تا /g, "اعلام شد که تا ")
-      .replace(/اما مهلت سه روزه گذشته است اما/g, "اما مهلت سه روزه گذشته است و")
-      .replace(/هنوز نشده/g, "هنوز انجام نشده است")
-      .replace(/پیگیری مجدد انجام شد\s+اعلام شد/g, "پیگیری مجدد انجام شد و اعلام شد")
+      .replace(/ولی /g, "اما ")
+      .replace(/(^|[\s،])هست(?=[\s،.]|$)/g, "$1است")
       .replace(/(^|[\s،])من\s+/g, "$1")
+      .replace(/(^|[\s،])دارم\s+/g, "$1")
+      .replace(/را ارسال شد/g, "ارسال شد")
+      .replace(/را خوانده شد/g, "خوانده شد")
+      .replace(/فرصت باقی است\s+/g, "فرصت باقی است و ")
       .replace(/\s+/g, " ")
-      .replace(/^[،\s]+/, "")
+      .replace(/^[،\s]+|[،\s]+$/g, "")
+      .trim();
+    if (!s) return "";
+    if (!/(?:است|شد|شود|نیست|دارد|لازم است)\.?$/.test(s) && /(?:نشده|نکرده|نرسیده)$/.test(s)) s += " است";
+    if (s && !/[.؟!]$/.test(s)) s += ".";
+    return s;
+  }
+
+  function formalizeReport(text) {
+    let s = norm(text).replace(/پروژههای/g, "پروژه‌های").replace(/جمعبندی/g, "جمع‌بندی");
+    if (!s) return "";
+    s = s
+      .replace(/^(?:(?:خب|ببین|آره|سلام|باشه)[،.\s]+)+/g, "")
+      .replace(/(?:^|[\s،])ببین(?=[\s،.]|$)/g, " ")
+      .replace(/(?:من\s+)?(?:می\s*خوام|میخوام)\s+(?:یه\s+|یک\s+)?(?:آپدیت|گزارش)\s+(?:بدم|بگم|کنم)\s*/g, "")
+      .replace(/(?:یه|یک)\s+آپدیتی?\s+(?:بدم|بگم|کنم)\s*/g, "")
+      .replace(/(?:دوباره\s+)?(?:در خصوص|راجع به|درباره)\s+(?:پروژه\s+)?[^،.]{2,40}[،.]\s*/g, "")
+      .replace(/^(?:در خصوص|راجع به|درباره)\s+(?:پروژه\s+)?/g, "")
+      .replace(/(?:در خصوص|راجع به|درباره)\s+(?:یکی از\s+)?پروژه\s*ها[،]?\s*/g, "")
+      .replace(/(?:صرف|فقط|تنها)\s+پروژه\s+/g, "")
+      .replace(/\s+/g, " ")
       .trim();
     if (wantsNewProject(text)) {
       s = s
@@ -181,11 +250,22 @@
         .replace(/\s+/g, " ")
         .trim();
     }
-    const sentences = s.split(/(?<=[.؟!])\s+/).map((part) => part.trim()).filter((part) => part.length > 8);
-    const pool = sentences.length ? sentences : [s];
-    s = pool.slice(0, 12).join(" ").replace(/\s+/g, " ").trim();
+    const rawParts = s.split(/(?<=[.؟!؛])\s+|\s+(?=باید\s)|(?:\s+و\s+)(?=باید\s)/).map((part) => part.trim()).filter((part) => part.length > 6);
+    const pool = (rawParts.length ? rawParts : [s]).map(formalSentence).filter(Boolean);
+    const kept = [];
+    pool.forEach((part) => {
+      const clean = part.replace(/[.؟!]$/, "").trim();
+      if (clean.length < 8) return;
+      if (/^(?:ببین|خب|آره)$/.test(clean)) return;
+      if (kept.indexOf(part) < 0) kept.push(part);
+    });
+    s = kept.slice(0, 4).join(" ").replace(/\s+/g, " ").trim();
     if (s && !/[.؟!]$/.test(s)) s += ".";
     return s;
+  }
+
+  function polishReport(text) {
+    return formalizeReport(text);
   }
 
   function editSegment(text) {
@@ -225,7 +305,7 @@
       .replace(/یدونه\s+/g, "")
       .replace(/پروژههای/g, "پروژه‌های")
       .replace(/جمعبندی/g, "جمع‌بندی");
-    return polishReport(s);
+    return formalizeReport(s);
   }
 
   function tooBroad(report) {
@@ -302,6 +382,7 @@
     const report = norm(updateText);
     const heard = norm(transcript);
     if (!report) return true;
+    if (looksSpoken(report)) return true;
     if (heard && report === heard) return true;
     if (/آپدیت|می\s*خوام|می‌خوام|در خصوص|من یه|من یک/.test(report)) return true;
     if (heard && report.length > 140 && report.length >= heard.length * 0.9) return true;
@@ -316,6 +397,8 @@
       const next = editSegment(action.segment || basis);
       if (next && !tooBroad(next)) action.updateText = next;
     }
+    action.updateText = formalizeReport(action.updateText || action.segment || basis);
+    if (looksSpoken(action.updateText)) action.updateText = formalizeReport(action.segment || basis || action.updateText);
     if (action.processName) action.processNote = action.updateText;
   }
 
@@ -325,7 +408,7 @@
     const commanded = clean.match(/وضعیت(?:ش|شو)?\s*(?:رو|را)?\s*(?:عوض کن(?:\s+به)?|تغییر بده(?:\s+به)?|بکن(?:\s+به)?|کن(?:\s+به)?|بگذار|بذار|شد|بشه|به)\s+([^،.]{2,40})/);
     if (commanded) return canonicalStatus(commanded[1], "");
     if (/لانچ شد|لانچ‌شده|لانچ شده/.test(clean) && !/نشده|هنوز/.test(clean)) return "در حال اجرا";
-    const named = clean.match(/وضعیت(?:ش|شو)?\s+(?:رو\s+|را\s+)?(?:به\s+)?(در حال اجرا|در حال انجام|در حال اصلاح فرآیند|در حال تحلیل|تست ذینفعان|گیرکرده|گیر کرده|متوقف|منتظر انتشار|منتظر مدیر|لانچ‌شده|لانچ شده)/);
+    const named = clean.match(/وضعیت(?:ش|شو)?\s+(?:رو\s+|را\s+)?(?:به\s+)?(در حال اجرا|در حال بررسی|نیازمند پیگیری از شخص دیگر|منتظر تصمیم مدیر|متوقف|انجام شد|در حال انجام|در حال اصلاح فرآیند|در حال تحلیل|تست ذینفعان|گیرکرده|گیر کرده|منتظر انتشار|منتظر مدیر|لانچ‌شده|لانچ شده)/);
     return named ? canonicalStatus(named[1], "") : "";
   }
 
@@ -333,36 +416,26 @@
     const s = norm(text);
     const raw = String(text || "").replace(/\s+/g, " ").trim();
     let tone = "blue";
-    let status = "در حال انجام";
+    let status = "در حال بررسی";
     let needsManager = false;
     if (!s) return { statusText: status, statusTone: tone, needsManager: false, remaining: "" };
-    if (/منتظر\s*تایید|منتظر\s*تأیید/.test(s)) {
+    if (/(?:انجام شد|تمام شد|بسته شد|لانچ شد|لانچ‌شده|لانچ شده)/.test(s) && !/نشده|هنوز|مقرر|پیگیری|منتظر|پرفورمر/.test(s)) {
+      tone = "green";
+      status = "انجام شد";
+    } else if (/منتظر/.test(s) && /مدیر|بستام|تایید|تأیید|تصمیم|پلن/.test(s)) {
       tone = "violet";
-      status = "منتظر تایید مدیر";
+      status = "منتظر تصمیم مدیر";
       needsManager = true;
-    } else if (/پرفورمر|ایمیل زده شد/.test(s)) {
+    } else if (/پیگیری|منتظر اعلام|پرفورمر|ایمیل زده|از خانم|از آقای|از تیم|از واحد|از فرناز|از مبینا/.test(s)) {
       tone = "amber";
-      status = "منتظر اعلام پرفورمرها";
-    } else if (/در حال تحلیل|جمعبندی|فایل اکسل/.test(s)) {
-      tone = "blue";
-      status = "در حال تحلیل";
-    } else if (/مهلت تا|پیگیری توسعه|اسناد خوانده|اسناد مطالعه|فرصت باقی/.test(s)) {
-      tone = "blue";
-      status = "در حال پیگیری";
-    } else if (/دستورالعمل/.test(s) && /آموزش|غیاثی|مدرس|کوچینگ|idp/i.test(s)) {
-      tone = "blue";
-      status = "در حال بررسی دستورالعمل‌ها";
-    } else if (/اطلاعاتی از آن|در دست نیست|دستورالعمل قدیمی|بررسی/.test(s)) {
+      status = "نیازمند پیگیری از شخص دیگر";
+    } else if (/متوقف|بلوکه|معلق|تاخیر|تأخیر|گیرکرده|گیر کرده|(?:^|[^پ])گیر/.test(s)) {
+      tone = "amber";
+      status = "متوقف";
+    } else if (/بررسی|تحلیل|مطالعه|خوانده|جمعبندی|دستورالعمل|در دست نیست|اطلاعاتی/.test(s)) {
       tone = "blue";
       status = "در حال بررسی";
-    } else if (/فوری/.test(s) && /منتظر/.test(s)) {
-      tone = "violet";
-      status = "منتظر تایید مدیر";
-      needsManager = true;
-    } else if (/گیر|متوقف|تاخیر|تأخیر/.test(s)) {
-      tone = "amber";
-      status = "گیرکرده";
-    } else if (/لانچ شد|در حال اجرا/.test(s)) {
+    } else if (/در حال اجرا|در حال انجام|اجرا شود|پیادهسازی|پیاده سازی|لانچ|تحویل/.test(s)) {
       tone = "green";
       status = "در حال اجرا";
     }
@@ -419,23 +492,21 @@
 
   function canonicalStatus(label, fallback) {
     const text = norm(label);
-    if (!text) return fallback || "در حال انجام";
-    if (/لانچ|در حال اجرا/.test(text)) return "در حال اجرا";
-    if (/منتظر\s*مدیر|نظر مدیر/.test(text)) return "منتظر مدیر";
-    if (/منتظر انتشار/.test(text)) return "منتظر انتشار";
-    if (/گیر|متوقف|بلوکه|معلق/.test(text)) return "گیرکرده";
-    if (/اصلاح/.test(text)) return "در حال اصلاح فرآیند";
-    if (/تحلیل/.test(text)) return "در حال تحلیل";
-    if (/ذینفع|uat/i.test(text)) return "تست ذینفعان";
-    if (/در حال انجام/.test(text)) return "در حال انجام";
-    return text.length <= 40 ? text : (fallback || "در حال انجام");
+    if (!text) return fallback || "در حال بررسی";
+    if (/انجام شد|تمام شد|بسته شد/.test(text) && !/نشده|هنوز/.test(text)) return "انجام شد";
+    if (/در حال اجرا|در حال انجام|لانچ|اصلاح فرآیند|تحویل|handover|پیاده/.test(text)) return "در حال اجرا";
+    if (/منتظر\s*(?:تصمیم\s*)?مدیر|نظر مدیر|منتظر\s*(?:تایید|تأیید)|پلن مدیر|جلسه همسویی|پلن پیاده|منتظر پلن/.test(text)) return "منتظر تصمیم مدیر";
+    if (/پیگیری|منتظر اعلام|پرفورمر|منتظر انتشار|انتظار انتشار|انتشار دستورالعمل/.test(text)) return "نیازمند پیگیری از شخص دیگر";
+    if (/متوقف|بلوکه|معلق|گیرکرده|گیر کرده|(?:^|[^پ])گیر/.test(text)) return "متوقف";
+    if (/بررسی|تحلیل|ذینفع|uat|تعریف شده/.test(text)) return "در حال بررسی";
+    return fallback || "در حال بررسی";
   }
 
   function toneOfLabel(label, fallback) {
-    const text = norm(label);
-    if (/لانچ|در حال اجرا/.test(text)) return "green";
-    if (/مدیر/.test(text)) return "violet";
-    if (/گیر|متوقف|تاخیر|تأخیر|بلوکه|معلق/.test(text)) return "amber";
+    const text = canonicalStatus(label, "");
+    if (text === "در حال اجرا" || text === "انجام شد") return "green";
+    if (text === "منتظر تصمیم مدیر") return "violet";
+    if (text === "متوقف" || text === "نیازمند پیگیری از شخص دیگر") return "amber";
     if (fallback === "green" || fallback === "blue" || fallback === "amber" || fallback === "violet") return fallback;
     return "blue";
   }
@@ -503,7 +574,7 @@
         tail.split(/،|؛|\s+و\s+/).forEach(add);
       }
     }
-    return found.map((name) => ({ name: name, status: "در حال انجام", tone: "blue", note: "" }));
+    return found.map((name) => ({ name: name, status: "در حال بررسی", tone: "blue", note: "" }));
   }
 
   function asProcessList(value) {
@@ -512,7 +583,7 @@
       const source = typeof item === "string" ? { name: item } : (item || {});
       const name = cleanProcessName(source.name || source.title || "");
       if (!name || rows.some((row) => row.name === name)) return;
-      const status = canonicalStatus(source.status || source.statusText || "", "در حال انجام");
+      const status = canonicalStatus(source.status || source.statusText || "", "در حال بررسی");
       rows.push({
         name: name,
         status: status,
@@ -574,7 +645,7 @@
     if (progress != null && progress !== "" && !Number.isNaN(Number(progress))) created.progress = Number(progress);
     if (action.remaining || action.newRemaining) created.remaining = action.remaining || action.newRemaining;
     const report = String(action.done || action.updateText || "").trim();
-    if (report && report !== "پروژه با ویس ثبت شد.") created.done = report;
+    if (report && report !== "پروژه با ویس ثبت شد.") created.done = formalizeReport(report);
     if (action.needsManager != null) created.needsManager = !!action.needsManager;
     if (action.managerTag) created.managerTag = action.managerTag;
     if (Array.isArray(action.processes)) created.processes = asProcessList(action.processes);
@@ -674,7 +745,7 @@
         group: cursor ? "cursor" : "new",
         name: cleanName,
         platform: cursor ? "Cursor" : hamra ? "سامانه همرا (بیزاجی)" : "ماژول HR & Staff",
-        statusText: spoken || "در حال انجام",
+        statusText: spoken || "در حال بررسی",
         statusTone: spoken ? toneOfLabel(spoken, "") : "blue",
         progress: 0,
         done: polishReport(full),
@@ -834,7 +905,7 @@
         return;
       }
       const gem = gemActions.find((item) => item.type === "update_project" && item.projectId === action.projectId);
-      if (gem && gem.updateText && !tooBroad(gem.updateText) && !looksRaw(gem.updateText, action.segment || "")) action.updateText = gem.updateText;
+      if (gem && gem.updateText && !tooBroad(gem.updateText) && !looksRaw(gem.updateText, action.segment || "")) action.updateText = formalizeReport(gem.updateText);
       else action.updateText = editSegment(action.segment || action.updateText || "");
       take(action);
     });
@@ -851,5 +922,5 @@
     };
   }
 
-  return { interpretLocally, repairResult, chooseResult, polishReport, norm, headlineFromReport, stampHeadline };
+  return { interpretLocally, repairResult, chooseResult, polishReport, formalizeReport, looksSpoken, norm, headlineFromReport, stampHeadline, canonicalStatus };
 });

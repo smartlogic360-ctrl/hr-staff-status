@@ -406,8 +406,9 @@
         <div class="preview" id="preview"></div>
         <details class="settings">
           <summary>کلیدها، فقط روی همین مرورگر</summary>
-          <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
+          <p class="hint">کلید Gemini فقط روی همین مرورگر می‌ماند و پردازش ویس مستقیم با همان کلید انجام می‌شود. اگر ظرفیت کلید اول پر شود، کلید دوم خودکار استفاده می‌شود. توکن گیت‌هاب فقط وقتی لازم است که کامپیوتر خاموش باشد.</p>
           <input id="apiKey" type="password" autocomplete="off" placeholder="کلید Gemini" />
+          <input id="apiKey2" type="password" autocomplete="off" placeholder="کلید Gemini دوم" style="margin-top:8px" />
           <input id="githubToken" type="password" autocomplete="off" placeholder="توکن گیت‌هاب" style="margin-top:8px" />
         </details>
       </div>
@@ -418,7 +419,7 @@
     </div>
   </div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="interpret.js?v=20261206d"></script>
+  <script src="interpret.js?v=20261221f"></script>
   <script>
     (function () {
       const DRAFT_KEY = "hr_dash_draft_v2";
@@ -433,19 +434,17 @@
 
       const STATUS_OPTIONS = [
         { label: "در حال اجرا", tone: "green" },
-        { label: "در حال انجام", tone: "blue" },
-        { label: "در حال اصلاح فرآیند", tone: "blue" },
-        { label: "در حال تحلیل", tone: "blue" },
-        { label: "تست ذینفعان", tone: "blue" },
-        { label: "گیرکرده", tone: "amber" },
-        { label: "منتظر انتشار", tone: "amber" },
-        { label: "منتظر مدیر", tone: "violet" }
+        { label: "در حال بررسی", tone: "blue" },
+        { label: "نیازمند پیگیری از شخص دیگر", tone: "amber" },
+        { label: "منتظر تصمیم مدیر", tone: "violet" },
+        { label: "متوقف", tone: "amber" },
+        { label: "انجام شد", tone: "green" }
       ];
       const SIGNALS = [
         { id: "ok", label: "در حال اجرا" },
-        { id: "flow", label: "در حال انجام" },
-        { id: "stuck", label: "گیرکرده" },
-        { id: "wait", label: "منتظر مدیر" }
+        { id: "flow", label: "در حال بررسی" },
+        { id: "stuck", label: "پیگیری یا توقف" },
+        { id: "wait", label: "منتظر تصمیم مدیر" }
       ];
       const GROUP_LABEL = { ongoing: "جاری", "new": "جدید", cursor: "هوشمندسازی" };
 
@@ -523,11 +522,13 @@
       }
       function saveSecrets() {
         const apiKey = document.getElementById("apiKey").value.trim();
+        const apiKey2 = document.getElementById("apiKey2") ? document.getElementById("apiKey2").value.trim() : "";
         const token = document.getElementById("githubToken").value.trim();
         try {
           const current = JSON.parse(localStorage.getItem(API_CONFIG_KEY) || "{}");
           current.provider = "gemini";
           current.apiKey = apiKey;
+          current.apiKey2 = apiKey2;
           localStorage.setItem(API_CONFIG_KEY, JSON.stringify(current));
           if (token) localStorage.setItem(PUBLISH_TOKEN_KEY, token);
         } catch (e) {}
@@ -536,9 +537,42 @@
         try {
           const current = JSON.parse(localStorage.getItem(API_CONFIG_KEY) || "{}");
           if (current.apiKey) document.getElementById("apiKey").value = current.apiKey;
+          if (current.apiKey2 && document.getElementById("apiKey2")) document.getElementById("apiKey2").value = current.apiKey2;
           const token = localStorage.getItem(PUBLISH_TOKEN_KEY) || "";
           if (token) document.getElementById("githubToken").value = token;
         } catch (e) {}
+      }
+      function currentGeminiKeys() {
+        const keys = [];
+        const first = document.getElementById("apiKey").value.trim();
+        const second = document.getElementById("apiKey2") ? document.getElementById("apiKey2").value.trim() : "";
+        if (first) keys.push(first);
+        if (second && keys.indexOf(second) < 0) keys.push(second);
+        return keys;
+      }
+      const blockedGeminiKeys = {};
+      function usableGeminiKeys() {
+        return currentGeminiKeys().filter((key) => !blockedGeminiKeys[key]);
+      }
+      function blockGeminiKey(key, code) {
+        if (key && (code === "quota" || code === "key" || code === "billing")) blockedGeminiKeys[key] = code;
+      }
+      function withTimeout(promise, ms, code) {
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(geminiError(code || "timeout")), ms);
+          promise.then((value) => {
+            clearTimeout(timer);
+            resolve(value);
+          }, (err) => {
+            clearTimeout(timer);
+            reject(err);
+          });
+        });
+      }
+      function standardStatus(label) {
+        if (window.HrInterpret && window.HrInterpret.canonicalStatus) return window.HrInterpret.canonicalStatus(label, "در حال بررسی");
+        const found = STATUS_OPTIONS.find((item) => item.label === label);
+        return found ? found.label : "در حال بررسی";
       }
       async function fetchPublished() {
         const urls = ["data.json?t=" + Date.now(), REMOTE_DATA_URL + "?t=" + Date.now()];
@@ -878,16 +912,15 @@
         publishToSite();
       }
       function toneForStatus(label, fallbackTone) {
-        if (/لانچ|در حال اجرا/.test(String(label || ""))) return "green";
-        const found = STATUS_OPTIONS.find((item) => item.label === label);
+        const standard = standardStatus(label);
+        const found = STATUS_OPTIONS.find((item) => item.label === standard);
         if (found) return found.tone;
         if (["green", "blue", "amber", "violet"].indexOf(fallbackTone) >= 0) return fallbackTone;
         return "blue";
       }
       function statusOptions(current) {
-        const labels = STATUS_OPTIONS.map((item) => item.label);
-        const all = current && labels.indexOf(current) < 0 ? [current].concat(labels) : labels.slice();
-        return all.map((label) => "<option" + (label === current ? " selected" : "") + ">" + esc(label) + "</option>").join("");
+        const chosen = standardStatus(current);
+        return STATUS_OPTIONS.map((item) => "<option" + (item.label === chosen ? " selected" : "") + ">" + esc(item.label) + "</option>").join("");
       }
       function bucketEntries(bucket) {
         const rows = [];
@@ -967,9 +1000,9 @@
       }
       function syncRecentHeadlines() {
         if (!window.HrInterpret || !window.HrInterpret.headlineFromReport) return;
-        const marker = "20261206d";
+        const marker = "20261221a";
         state.meta = state.meta || {};
-        if (state.meta.headlineMigration === marker) return;
+        if (state.meta.headlineMigration === marker || state.meta.headlineMigration === "20261206d") return;
         let changed = false;
         (state.projects || []).forEach((project) => {
           const latest = (project.updates || [])[0];
@@ -1016,7 +1049,48 @@
       }
       function headlineFor(text) {
         if (window.HrInterpret && window.HrInterpret.headlineFromReport) return window.HrInterpret.headlineFromReport(text);
-        return { statusText: "در حال انجام", statusTone: "blue", needsManager: false, remaining: text || "" };
+        return { statusText: "در حال بررسی", statusTone: "blue", needsManager: false, remaining: text || "" };
+      }
+      function standardizeDashboardStatuses() {
+        if (!state || !window.HrInterpret || !window.HrInterpret.canonicalStatus) return;
+        let changed = false;
+        const applyLabel = (current) => {
+          const next = standardStatus(current);
+          if (next !== current) changed = true;
+          return next;
+        };
+        (state.projects || []).forEach((project) => {
+          project.statusText = applyLabel(project.statusText);
+          project.statusTone = toneForStatus(project.statusText, project.statusTone);
+          project.needsManager = project.statusText === "منتظر تصمیم مدیر";
+          if (project.needsManager && !project.managerTag) project.managerTag = "منتظر مدیر";
+          if (!project.needsManager) project.managerTag = "";
+          projectPieces(project).forEach((item) => {
+            item.status = applyLabel(item.status);
+            item.tone = toneForStatus(item.status, item.tone);
+          });
+          (project.updates || []).forEach((update) => {
+            if (update.statusText) update.statusText = applyLabel(update.statusText);
+            if (update.previousStatusText) update.previousStatusText = applyLabel(update.previousStatusText);
+          });
+        });
+        (state.dailyReports || []).forEach((day) => {
+          (day.items || []).forEach((item) => {
+            if (!item.status) return;
+            item.status = applyLabel(item.status);
+          });
+        });
+        (state.undoStack || []).forEach((snap) => {
+          (snap.projects || []).forEach((project) => {
+            project.statusText = standardStatus(project.statusText);
+            project.statusTone = toneForStatus(project.statusText, project.statusTone);
+            projectPieces(project).forEach((item) => {
+              item.status = standardStatus(item.status);
+              item.tone = toneForStatus(item.status, item.tone);
+            });
+          });
+        });
+        if (changed && isAdminView) saveDraft();
       }
       function saveProjectNote(projectId) {
         const project = (state.projects || []).find((item) => item.id === projectId);
@@ -1099,7 +1173,7 @@
           const processes = (Array.isArray(action.processes) ? action.processes : []).map((item) => ({
             name: item.name,
             scope: item.scope || "فرآیند مستقل این پروژه",
-            status: item.status || "در حال انجام",
+            status: standardStatus(item.status || "در حال بررسی"),
             tone: ["green", "blue", "amber", "violet"].indexOf(item.tone) >= 0 ? item.tone : "blue",
             note: item.note || ""
           })).filter((item) => item.name);
@@ -1113,7 +1187,7 @@
             processes: processes,
             flowConnectorLabel: "",
             targetProcess: null,
-            statusText: action.statusText || "در حال انجام",
+            statusText: standardStatus(action.statusText || "در حال بررسی"),
             statusTone: tone,
             progress: Math.max(0, Math.min(100, Math.round(Number(action.progress) || 0))),
             done: "",
@@ -1173,8 +1247,10 @@
         if (action.newProgress != null && action.newProgress !== "" && !Number.isNaN(Number(action.newProgress))) {
           project.progress = Math.max(0, Math.min(100, Math.round(Number(action.newProgress))));
         }
-        if (action.newStatusText) project.statusText = action.newStatusText;
-        if (["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0) project.statusTone = action.newStatusTone;
+        if (action.newStatusText) {
+          project.statusText = standardStatus(action.newStatusText);
+          project.statusTone = toneForStatus(project.statusText, action.newStatusTone);
+        } else if (["green", "blue", "amber", "violet"].indexOf(action.newStatusTone) >= 0) project.statusTone = action.newStatusTone;
         if (action.newStatusText || action.newStatusTone) {
           project.needsManager = action.needsManager === true || action.newStatusTone === "violet";
           project.managerTag = project.needsManager ? (action.managerTag || "منتظر مدیر") : "";
@@ -1416,7 +1492,7 @@
         const mime = mimeCandidates.find((type) => MediaRecorder.isTypeSupported(type)) || "";
         recordChunks = [];
         try {
-          recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime } : undefined);
+          recorder = new MediaRecorder(recordStream, mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 });
         } catch (err) {
           try { recorder = new MediaRecorder(recordStream); }
           catch (e) {
@@ -1492,14 +1568,14 @@
           "- حرف را پروژه‌به‌پروژه جدا کن. برای هر پروژه‌ای که نام برده شد دقیقاً یک action بده. پروژه‌ای که نام نبرد را نساز و به‌روز نکن.",
           "- متن هر action فقط همان بخش همان پروژه است. حرف یک پروژه را در action پروژه دیگر کپی نکن.",
           "- اگر پروژه در فهرست است type=update_project و projectId همان id باشد. تطبیق با نام پروژه است.",
-          "- updateText بازنویسی رسمی و پاکیزه فقط همان بخش است. عدد، نام، مهلت و نتیجه را نگه دار و چیزی که گفته نشده اضافه نکن. پرکننده‌هایی مثل «من»، «آپدیت بدم»، «در خصوص»، «خب» و «ببین» را حذف کن. اگر نکته زیاد است چند جمله رسمی بنویس و واقعیت را کم نکن.",
+          "- updateText گزارش ویرایش‌شده است، نه عین حرف ویس. آن را به یک تا سه جمله کوتاه، خلاصه و رسمی تبدیل کن. عدد، نام، مهلت و نتیجه را نگه دار و چیزی که گفته نشده اضافه نکن. لحن محاوره، اول‌شخص و پرکننده‌هایی مثل «من»، «دارم»، «میخوام»، «آپدیت بدم»، «در خصوص»، «خب» و «ببین» نباید در گزارش بماند.",
           "- اگر آن بخش فقط درباره یک فرآیند از فهرست همان پروژه است، processName همان نام فرآیند و processNote همان بازنویسی باشد. اگر چند فرآیند گفت یا حرف درباره کل پروژه است، processName و processNote خالی باشند و گزارش در updateText بماند.",
           "- newProgress فقط اگر درصد صریح گفته شد؛ وگرنه null.",
-          "- newStatusText و newStatusTone را فقط وقتی پر کن که کاربر صریحاً وضعیت را عوض کرده، مثل «وضعیتش گیرکرده» یا «لانچ شد». کامنت و توضیح، وضعیت را عوض نمی‌کند؛ در آن صورت هر دو خالی باشند.",
-          "- newStatusTone یکی از green، blue، amber، violet. green یعنی در حال اجرا. amber یعنی گیر یا انتظار غیر از مدیر. violet یعنی منتظر مدیر.",
+          "- وضعیت هر پروژه فقط یکی از این شش مورد است: در حال اجرا، در حال بررسی، نیازمند پیگیری از شخص دیگر، منتظر تصمیم مدیر، متوقف، انجام شد. newStatusText را از روی همان تسک اعلام‌شده انتخاب کن.",
+          "- newStatusTone یکی از green، blue، amber، violet. green یعنی در حال اجرا یا انجام شد. blue یعنی در حال بررسی. amber یعنی پیگیری از شخص دیگر یا متوقف. violet یعنی منتظر تصمیم مدیر.",
           "- newRemaining توضیح گیر یا کار باقی‌مانده، وگرنه null.",
           "- needsManager فقط وقتی تصمیم یا جلسه مدیر لازم است true باشد.",
-          "- پروژه جدید را فقط با type=create_project برگردان و برای همان حرف هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال انجام\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"بازنویسی فقط همان بخش\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال انجام\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
+          "- پروژه جدید را فقط با type=create_project برگردان و برای همان حرف هیچ پروژه موجودی را به‌روز نکن. شکل آن: {\"type\":\"create_project\",\"name\":\"نام\",\"group\":\"new\",\"platform\":\"سامانه همرا (بیزاجی)\",\"statusText\":\"در حال بررسی\",\"statusTone\":\"blue\",\"progress\":0,\"remaining\":\"\",\"done\":\"بازنویسی فقط همان بخش\",\"processes\":[{\"name\":\"فرآیند ...\",\"status\":\"در حال بررسی\",\"tone\":\"blue\",\"note\":\"\"}]}. هر زیرشاخه‌ای که نام برد در processes باشد. group فقط new یا cursor است.",
           "- اگر یک پروژه گفته شد فقط یک action بده.",
           "- اگر پروژه مشخص نیست actions خالی باشد.",
           "- اگر حرف واضح نیست یا فقط سکوت است، transcript خالی و actions خالی باشد. وضعیت را حدس نزن.",
@@ -1517,10 +1593,12 @@
       }
       function geminiFailureText(code) {
         if (code === "key") return "کلید Gemini پذیرفته نشد. همان کلید را دوباره در بخش کلیدها ذخیره کن.";
+        if (code === "billing") return "این کلید به Gemini دسترسی ندارد. در Google AI Studio صورتحساب همان پروژه را فعال کن، یا یک کلید دیگر بگذار.";
         if (code === "timeout") return "پردازش ویس طول کشید و تمام نشد. یک بار دیگر بزن.";
         if (code === "network") return "ارتباط با Gemini برقرار نشد. اتصال را چک کن و دوباره بزن.";
         if (code === "empty") return "از ویس حرفی شنیده نشد. یک بار دیگر ضبط کن.";
-        if (code === "large") return "فایل صوتی بزرگ‌تر از حد پردازش است. یک فایل کوتاه‌تر بفرست.";
+        if (code === "quota") return "ظرفیت پردازش ویس موقتاً پر شده. چند دقیقه دیگر دوباره بزن.";
+        if (code === "large") return "این تکه ویس برای ارسال خیلی بزرگ است. دوباره ضبط کن.";
         return "ویس پردازش نشد. دوباره بزن.";
       }
       function cleanAudioMime(value, name) {
@@ -1562,12 +1640,13 @@
       }
       async function askGemini(apiKey, parts, options) {
         const mode = (options && options.mode) || "json";
-        const timeoutMs = (options && options.timeoutMs) || (mode === "text" ? 90000 : 45000);
-        const models = (options && options.models) || ["gemini-3-flash-preview", "gemini-3.1-flash-lite"];
-        const useThinking = !(options && options.thinking === false);
+        const timeoutMs = (options && options.timeoutMs) || (mode === "text" ? 25000 : 20000);
+        const models = (options && options.models) || ["gemini-3.1-flash-lite", "gemini-3-flash-preview"];
+        const useThinking = options && options.thinking === true;
         let sawEmpty = false;
         let failure = "";
         for (const model of models) {
+          for (let attempt = 0; attempt < 2; attempt++) {
           const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -1591,26 +1670,32 @@
               });
             } catch (err) {
               failure = err && err.name === "AbortError" ? "timeout" : "network";
-              continue;
+              if (attempt === 0) continue;
+              break;
             }
             const body = await res.text();
             if (!res.ok) {
               if (/API key not valid|API_KEY_INVALID|API key expired/i.test(body)) throw geminiError("key");
-              if (/too large|payload size|exceeds the limit|request entity too large|RESOURCE_EXHAUSTED/i.test(body)) throw geminiError("large");
+              if (res.status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(body)) {
+                failure = "quota";
+                break;
+              }
+              if (res.status === 403 || /PERMISSION_DENIED|free tier is not available|set up billing/i.test(body)) throw geminiError("billing");
+              if (/too large|payload size|exceeds the limit|request entity too large/i.test(body)) throw geminiError("large");
               failure = "model";
-              continue;
+              break;
             }
             let data;
             try {
               data = JSON.parse(body);
             } catch (err) {
               failure = "model";
-              continue;
+              break;
             }
             const candidate = (((data || {}).candidates || [])[0]) || null;
             if (!candidate) {
               failure = "model";
-              continue;
+              break;
             }
             const rawText = ((candidate.content && candidate.content.parts) || []).map((part) => part.text || "").join("");
             if (mode === "text") {
@@ -1619,7 +1704,7 @@
               if (!heard) {
                 if (finish && finish !== "STOP") failure = "model";
                 else sawEmpty = true;
-                continue;
+                break;
               }
               return { transcript: heard, engine: model };
             }
@@ -1628,13 +1713,20 @@
             return parsed;
           } catch (err) {
             if (err && (err.code === "key" || err.message === "key")) throw geminiError("key");
+            if (err && (err.code === "billing" || err.message === "billing")) throw geminiError("billing");
+            if (err && (err.code === "quota" || err.message === "quota")) {
+              failure = "quota";
+              break;
+            }
             if (err && (err.code === "large" || err.message === "large")) throw geminiError("large");
             failure = "model";
+            break;
           } finally {
             clearTimeout(timer);
           }
+          }
         }
-        throw geminiError(sawEmpty ? "empty" : (failure || "model"));
+        throw geminiError(sawEmpty && failure !== "quota" ? "empty" : (failure || "model"));
       }
       function writeWav(samples, sampleRate) {
         const count = samples.length;
@@ -1665,7 +1757,10 @@
       async function voiceSlices(blob) {
         const ctx = new AudioContext();
         try {
-          const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+          if (ctx.state === "suspended" && ctx.resume) await withTimeout(ctx.resume(), 4000, "timeout");
+          const decoded = await withTimeout(ctx.decodeAudioData(await blob.arrayBuffer()), 20000, "timeout");
+          if (!decoded || !isFinite(decoded.duration) || decoded.duration <= 0) throw geminiError("model");
+          if (decoded.duration > 40 * 60) throw geminiError("large");
           const rate = 16000;
           const length = Math.max(1, Math.ceil(decoded.duration * rate));
           const offline = new OfflineAudioContext(1, length, rate);
@@ -1673,9 +1768,11 @@
           source.buffer = decoded;
           source.connect(offline.destination);
           source.start(0);
-          const rendered = await offline.startRendering();
+          const rendered = await withTimeout(offline.startRendering(), 20000, "timeout");
           const data = rendered.getChannelData(0);
-          const size = rate * 20;
+          const maxSlices = 120;
+          const sliceSec = decoded.duration > maxSlices * 20 ? Math.ceil(decoded.duration / maxSlices) : 20;
+          const size = rate * sliceSec;
           const slices = [];
           for (let start = 0; start < data.length; start += size) {
             slices.push(writeWav(data.subarray(start, Math.min(data.length, start + size)), rate));
@@ -1685,13 +1782,84 @@
           if (ctx.close) await ctx.close();
         }
       }
-      function transcribeSlice(apiKey, base64) {
-        return askGemini(apiKey, [
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+      async function askGeminiWithKeys(parts, options) {
+        const keys = usableGeminiKeys();
+        if (!keys.length) throw geminiError(currentGeminiKeys().length ? "quota" : "key");
+        let last = null;
+        for (let i = 0; i < keys.length; i++) {
+          try {
+            return await askGemini(keys[i], parts, options);
+          } catch (err) {
+            last = err;
+            const code = err && (err.code || err.message);
+            blockGeminiKey(keys[i], code);
+            if (code === "quota" || code === "key" || code === "billing") continue;
+            throw err;
+          }
+        }
+        throw last || geminiError("quota");
+      }
+      async function transcribeSliceOnServer(base64) {
+        const urls = (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+          ? ["/api/interpret"]
+          : ["http://127.0.0.1:8787/api/interpret"];
+        const body = JSON.stringify({
+          transcribeOnly: true,
+          audioBase64: base64,
+          mimeType: "audio/wav",
+          apiKey: document.getElementById("apiKey").value.trim(),
+          apiKey2: document.getElementById("apiKey2") ? document.getElementById("apiKey2").value.trim() : ""
+        });
+        let lastError = "model";
+        for (const url of urls) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 55000);
+          try {
+            const res = await loopbackFetch(url, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: body,
+              signal: controller.signal
+            });
+            const data = await res.json().catch(() => null);
+            if (data && data.transcript) return { transcript: data.transcript };
+            if (data && data.error) {
+              if (/ظرفیت/.test(data.error)) lastError = "quota";
+              else if (/صورتحساب|دسترسی ندارد/.test(data.error)) lastError = "billing";
+              else if (/کلید/.test(data.error)) lastError = "key";
+              else if (/بزرگ/.test(data.error)) lastError = "large";
+              else lastError = "model";
+            }
+          } catch (err) {
+            lastError = err && err.name === "AbortError" ? "timeout" : "network";
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        throw geminiError(lastError);
+      }
+      async function transcribeSlice(base64) {
+        const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+        if (local) return transcribeSliceOnServer(base64);
+        const parts = [
           { text: "این بخش کوتاهی از یک ویس فارسی است. فقط حرف همین بخش را بنویس و خلاصه نکن. اگر سکوت است پاسخ را خالی بگذار." },
           audioInlinePart("audio/wav", base64)
-        ], { timeoutMs: 30000, mode: "text", models: ["gemini-3-flash-preview"], thinking: false });
+        ];
+        const options = { timeoutMs: 20000, mode: "text", models: ["gemini-3.1-flash-lite", "gemini-3-flash-preview"], thinking: false };
+        if (usableGeminiKeys().length) {
+          try {
+            return await askGeminiWithKeys(parts, options);
+          } catch (err) {
+            const code = err && (err.code || err.message);
+            if (code !== "quota" && code !== "key" && code !== "billing" && code !== "network") throw err;
+          }
+        }
+        return transcribeSliceOnServer(base64);
       }
-      async function transcribeSlices(apiKey, slices) {
+      async function transcribeSlices(slices) {
         const heard = [];
         let failed = 0;
         for (let i = 0; i < slices.length; i++) {
@@ -1699,17 +1867,17 @@
           const base64 = await blobToBase64(new Blob([slices[i]], { type: "audio/wav" }));
           let spoken = null;
           try {
-            spoken = await transcribeSlice(apiKey, base64);
+            spoken = await transcribeSlice(base64);
           } catch (err) {
             const code = err && (err.code || err.message);
-            if (code === "key" || code === "large") throw err;
+            if (code === "large" || code === "quota" || code === "key" || code === "billing") throw err;
             if (code === "empty") spoken = { transcript: "" };
             else {
               try {
-                spoken = await transcribeSlice(apiKey, base64);
+                spoken = await transcribeSlice(base64);
               } catch (again) {
                 const againCode = again && (again.code || again.message);
-                if (againCode === "key" || againCode === "large") throw again;
+                if (againCode === "large" || againCode === "quota" || againCode === "key" || againCode === "billing") throw again;
                 if (againCode !== "empty") {
                   failed += 1;
                   if (failed >= 2 && !heard.length) throw geminiError(againCode === "timeout" || againCode === "network" ? againCode : "model");
@@ -1740,62 +1908,64 @@
         const payload = {
           text: text,
           apiKey: document.getElementById("apiKey").value.trim(),
+          apiKey2: document.getElementById("apiKey2") ? document.getElementById("apiKey2").value.trim() : "",
           projects: state.projects
         };
         let audioFailure = "";
         try {
-          if (recordBlob && recordBlob.size) {
-            payload.audioBase64 = await blobToBase64(recordBlob);
-            payload.mimeType = cleanAudioMime(recordBlob.type, recordBlob.name);
-          }
-          if (payload.audioBase64 && payload.audioBase64.length > 40000000) {
-            throw geminiError("large");
-          }
           let slices = null;
           if (recordBlob && recordBlob.size) {
             try { slices = await voiceSlices(recordBlob); }
             catch (err) { slices = null; }
-          }
-          if (slices && slices.length && !payload.apiKey) {
-            payload.audioParts = [];
-            for (const slice of slices) {
-              payload.audioParts.push({ mimeType: "audio/wav", data: await blobToBase64(new Blob([slice], { type: "audio/wav" })) });
-            }
-            delete payload.audioBase64;
+            if (!slices || !slices.length) throw geminiError("model");
           }
           let result = null;
-          const preferServerForAudio = !!(payload.audioBase64 && !(slices && slices.length) && (location.hostname === "localhost" || location.hostname === "127.0.0.1"));
-          if (payload.apiKey && window.HrInterpret && !preferServerForAudio) {
+          if (window.HrInterpret) {
             try {
-              if (payload.audioBase64 || (slices && slices.length)) {
-                const heard = slices && slices.length
-                  ? await transcribeSlices(payload.apiKey, slices)
-                  : String((await askGemini(payload.apiKey, [
-                    { text: "این یک ویس فارسی است. همه حرف را از اول تا آخر، کلمه به کلمه و بدون خلاصه بنویس. اگر صدایی نیست، پاسخ را خالی بگذار." },
-                    audioInlinePart(payload.mimeType, payload.audioBase64)
-                  ], { timeoutMs: 45000, mode: "text", models: ["gemini-3-flash-preview"], thinking: false })).transcript || "").trim();
+              if (slices && slices.length) {
+                const heard = await transcribeSlices(slices);
                 if (!heard) throw geminiError("empty");
                 let gemini = null;
                 try {
-                  gemini = await askGemini(payload.apiKey, [{ text: geminiPrompt(state.projects, "متن کاربر:\n" + heard) }], { timeoutMs: 45000, mode: "json" });
+                  if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+                    const res = await loopbackFetch("/api/interpret", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ text: heard, projects: state.projects, apiKey: payload.apiKey, apiKey2: payload.apiKey2 })
+                    });
+                    const data = await res.json().catch(() => null);
+                    if (data && Array.isArray(data.actions)) gemini = data;
+                  } else if (usableGeminiKeys().length) {
+                    gemini = await askGeminiWithKeys([{ text: geminiPrompt(state.projects, "متن کاربر:\n" + heard) }], { timeoutMs: 45000, mode: "json" });
+                  }
                 } catch (err) {
-                  if (err && (err.code === "key" || err.message === "key")) throw err;
                   gemini = null;
                 }
                 result = gemini
                   ? window.HrInterpret.chooseResult(gemini, heard, state.projects)
                   : window.HrInterpret.interpretLocally(heard, state.projects);
                 result.transcript = heard;
-              } else {
-                const gemini = await askGemini(payload.apiKey, [{ text: geminiPrompt(state.projects, "متن کاربر:\n" + text) }], { timeoutMs: 45000, mode: "json" });
+              } else if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+                const res = await loopbackFetch("/api/interpret", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ text: text, projects: state.projects, apiKey: payload.apiKey, apiKey2: payload.apiKey2 })
+                });
+                const data = await res.json().catch(() => null);
+                if (data && Array.isArray(data.actions)) {
+                  result = window.HrInterpret.chooseResult(data, text, state.projects);
+                  result.transcript = text || data.transcript || "";
+                }
+              } else if (currentGeminiKeys().length) {
+                const gemini = await askGeminiWithKeys([{ text: geminiPrompt(state.projects, "متن کاربر:\n" + text) }], { timeoutMs: 45000, mode: "json" });
                 result = window.HrInterpret.chooseResult(gemini, text, state.projects);
                 result.transcript = text || result.transcript || "";
               }
             } catch (err) {
               const code = err && (err.code || err.message);
-              if (code === "key" || code === "empty" || code === "large") {
+              if (code === "key" || code === "billing" || code === "empty" || code === "large" || code === "quota" || code === "timeout") {
                 result = { actions: [], transcript: "", error: geminiFailureText(code) };
-              } else if (payload.audioBase64 && (code === "timeout" || code === "network")) {
+              } else if (slices && slices.length && (code === "timeout" || code === "network")) {
                 audioFailure = code;
                 result = { actions: [], transcript: "", error: geminiFailureText(code) };
               } else {
@@ -1808,8 +1978,7 @@
               ? ["/api/interpret"]
               : ["http://127.0.0.1:8787/api/interpret"];
             const controller = new AbortController();
-            const partCount = payload.audioParts && payload.audioParts.length ? payload.audioParts.length : 0;
-            const timer = setTimeout(() => controller.abort(), partCount ? Math.min(420000, partCount * 40000 + 45000) : (payload.audioBase64 ? 45000 : 60000));
+            const timer = setTimeout(() => controller.abort(), 60000);
             try {
               for (const url of urls) {
                 try {
@@ -1839,19 +2008,31 @@
             }
           }
           if (!result) {
-            result = payload.audioBase64
+            result = slices && slices.length
               ? { actions: [], transcript: "", error: geminiFailureText(audioFailure || "model") }
               : (window.HrInterpret ? window.HrInterpret.interpretLocally(text, state.projects) : { actions: [] });
           }
           lastTranscript = result.transcript || "";
-          preview = result.error ? [] : (result.actions || []);
+          preview = result.error ? [] : (result.actions || []).map((action) => {
+            if (!action || !window.HrInterpret) return action;
+            if (action.type === "create_project") action.done = window.HrInterpret.polishReport(action.done || action.updateText || "");
+            else action.updateText = window.HrInterpret.polishReport(action.updateText || action.done || "");
+            if (action.processName) action.processNote = action.updateText;
+            return action;
+          });
           if (result.error) preview = [];
           paintPreview(result.error || "");
+          if (result.error) document.getElementById("recStatus").textContent = result.error;
+          else document.getElementById("recStatus").textContent = preview.length
+            ? "پردازش تمام شد. گزارش ویرایش‌شده را ببین و اگر درست است ثبت کن."
+            : "پردازش تمام شد.";
         } catch (err) {
           const code = err && (err.code || err.message);
           lastTranscript = "";
           preview = [];
-          paintPreview(geminiFailureText(code === "large" ? "large" : (audioFailure || "model")));
+          const failText = geminiFailureText(code === "large" || code === "quota" || code === "empty" || code === "key" || code === "billing" || code === "timeout" ? code : (audioFailure || "model"));
+          document.getElementById("recStatus").textContent = failText;
+          paintPreview(failText);
         } finally {
           button.disabled = !(recordBlob && recordBlob.size) && !document.getElementById("voiceText").value.trim();
           button.textContent = "پردازش";
@@ -1884,15 +2065,16 @@
           const category = '<label class="field-label" for="target-' + index + '">دسته‌بندی</label><select id="target-' + index + '" data-target="' + index + '"><option value="__new__"' + (chosen === "__new__" ? " selected" : "") + ">تعریف پروژه جدید</option>" + (state.projects || []).map((project) => '<option value="' + esc(project.id) + '"' + (project.id === chosen ? " selected" : "") + ">" + esc(project.name) + "</option>").join("") + "</select>";
           if (action.type === "create_project") {
             const procs = (action.processes || []).map((item, procIndex) =>
-              '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال انجام") + "</select></li>"
+              '<li><input type="text" data-create-proc="' + index + ":" + procIndex + '" value="' + esc(item.name || "") + '" /><select data-create-proc-status="' + index + ":" + procIndex + '">' + statusOptions(item.status || "در حال بررسی") + "</select></li>"
             ).join("");
-            return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و گزارش ویرایش‌شده را ببین، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال انجام") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">گزارش ویرایش‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+            return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind new">پیشنهاد تعریف پروژه جدید</span><p class="hint">این یادداشت با پروژه موجود جور نشد. عنوان و گزارش ویرایش‌شده را ببین، بعد ثبت کن.</p>' + category + '<label class="field-label" for="create-name-' + index + '">عنوان پروژه</label><input id="create-name-' + index + '" type="text" data-create-name="' + index + '" value="' + esc(action.name || "") + '" /><label class="field-label">وضعیت</label><select data-create-status="' + index + '">' + statusOptions(action.statusText || "در حال بررسی") + "</select>" + (procs ? '<ol class="procs">' + procs + "</ol>" : '<p class="hint">فرآیندی در یادداشت نبود.</p>') + '<label class="field-label" for="create-report-' + index + '">گزارش ویرایش‌شده</label><textarea id="create-report-' + index + '" data-create-report="' + index + '">' + esc(action.done || "") + '</textarea><div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
           }
           const project = findProject(action);
           const name = action.renameTo || (project ? project.name : (action.projectName || ""));
           const where = action.processName ? '<p class="hint">روی فرآیند: ' + esc(action.processName) + "</p>" : "";
-          const statusLine = action.newStatusText ? '<p>وضعیت جدید: ' + esc(action.newStatusText) + (action.newProgress != null && action.newProgress !== "" ? " · " + fa(action.newProgress) + "٪" : "") + "</p>" : '<p class="hint">وضعیت فعلی می‌ماند. بعد از بررسی، خودت از فهرست عوضش کن.</p>';
-          return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین متن ویرایش‌شده زیر این پروژه ذخیره می‌شود.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="report-' + index + '">گزارش ویرایش‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + statusLine + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
+          const suggested = standardStatus(action.newStatusText || (project && project.statusText) || "در حال بررسی");
+          const progressBit = action.newProgress != null && action.newProgress !== "" ? '<p class="hint">پیشرفت: ' + fa(action.newProgress) + "٪</p>" : "";
+          return '<article><b class="n">' + fa(index + 1) + '</b><span class="kind match">به‌روزرسانی پروژه موجود</span><p class="hint">همین متن ویرایش‌شده زیر این پروژه ذخیره می‌شود. وضعیت را اگر لازم است عوض کن.</p>' + category + '<label class="field-label" for="update-name-' + index + '">عنوان پروژه</label><input id="update-name-' + index + '" type="text" data-update-name="' + index + '" value="' + esc(name) + '" />' + where + '<label class="field-label" for="update-status-' + index + '">وضعیت</label><select id="update-status-' + index + '" data-update-status="' + index + '">' + statusOptions(suggested) + "</select>" + progressBit + '<label class="field-label" for="report-' + index + '">گزارش ویرایش‌شده</label><textarea id="report-' + index + '" class="report-edit" data-report="' + index + '">' + esc(action.updateText || "") + "</textarea>" + '<div class="preview-actions"><button class="mini danger" type="button" data-drop="' + index + '">حذف</button></div></article>';
         }).join("");
         document.getElementById("confirmRow").hidden = false;
       }
@@ -1949,7 +2131,7 @@
           name: (action && (action.name || action.projectName)) || sample.name || "پروژه جدید",
           group: sample.group || "new",
           platform: sample.platform || "ماژول HR & Staff",
-          statusText: (action && (action.statusText || action.newStatusText)) || sample.statusText || "در حال انجام",
+          statusText: standardStatus((action && (action.statusText || action.newStatusText)) || sample.statusText || "در حال بررسی"),
           statusTone: (action && (action.statusTone || action.newStatusTone)) || sample.statusTone || "blue",
           progress: action && action.progress != null ? action.progress : (action && action.newProgress != null ? action.newProgress : (sample.progress || 0)),
           remaining: (action && (action.remaining || action.newRemaining)) || sample.remaining || "",
@@ -1975,8 +2157,16 @@
         document.querySelectorAll("#preview [data-create-status]").forEach((field) => {
           const index = Number(field.getAttribute("data-create-status"));
           if (!preview[index]) return;
-          preview[index].statusText = field.value;
+          preview[index].statusText = standardStatus(field.value);
           preview[index].statusTone = toneForStatus(field.value, preview[index].statusTone);
+        });
+        document.querySelectorAll("#preview [data-update-status]").forEach((field) => {
+          const index = Number(field.getAttribute("data-update-status"));
+          if (!preview[index]) return;
+          preview[index].newStatusText = standardStatus(field.value);
+          preview[index].newStatusTone = toneForStatus(field.value, preview[index].newStatusTone);
+          preview[index].needsManager = preview[index].newStatusText === "منتظر تصمیم مدیر";
+          preview[index].managerTag = preview[index].needsManager ? "منتظر مدیر" : "";
         });
         document.querySelectorAll("#preview [data-create-proc]").forEach((field) => {
           const parts = field.getAttribute("data-create-proc").split(":");
@@ -2011,7 +2201,7 @@
         preview = preview.map((action) => {
           if (action.type === "create_project") {
             if (!String(action.name || "").trim()) action.name = "پروژه جدید";
-            if (!String(action.done || "").trim()) action.done = sourceText;
+            if (!String(action.done || "").trim()) action.done = window.HrInterpret ? window.HrInterpret.polishReport(sourceText) : sourceText;
             return action;
           }
           if (action.type === "update_project" && findProject(action) && String(action.updateText || "").trim()) return action;
@@ -2021,10 +2211,17 @@
         preview.forEach((action) => {
           if (action.type !== "update_project") return;
           const head = headlineFor(action.updateText || "");
-          action.newStatusText = head.statusText;
-          action.newStatusTone = head.statusTone;
-          action.needsManager = head.needsManager;
-          action.managerTag = head.needsManager ? "منتظر مدیر" : "";
+          if (!action.newStatusText) {
+            action.newStatusText = head.statusText;
+            action.newStatusTone = head.statusTone;
+            action.needsManager = head.needsManager;
+            action.managerTag = head.needsManager ? "منتظر مدیر" : "";
+          } else {
+            action.newStatusText = standardStatus(action.newStatusText);
+            action.newStatusTone = toneForStatus(action.newStatusText, action.newStatusTone);
+            action.needsManager = action.newStatusText === "منتظر تصمیم مدیر";
+            action.managerTag = action.needsManager ? "منتظر مدیر" : "";
+          }
           action.newRemaining = head.remaining;
         });
         let applied = 0;
@@ -2324,11 +2521,14 @@
         state = remote;
         if (isAdminView) {
           const draft = readDraft();
-          if (draft && Array.isArray(draft.projects) && (draft.savedAt || 0) > (remote.savedAt || 0)) state = draft;
+          const remoteMigrated = remote.meta && remote.meta.headlineMigration === "20261221a";
+          const draftMigrated = draft && draft.meta && draft.meta.headlineMigration === "20261221a";
+          if (draft && Array.isArray(draft.projects) && (draft.savedAt || 0) > (remote.savedAt || 0) && (!remoteMigrated || draftMigrated)) state = draft;
         }
         state.shareMode = !isAdminView;
         document.body.classList.toggle("share-mode", !isAdminView);
         if (isAdminView) syncRecentHeadlines();
+        standardizeDashboardStatuses();
         render();
       })();
     })();
