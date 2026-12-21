@@ -980,7 +980,7 @@
       function projectEditor(project, latest) {
         if (!isAdminView) return "";
         if (editingProjectId !== project.id) {
-          return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-project="' + esc(project.id) + '">ویرایش عنوان، توضیح و پیشرفت</button></div>';
+          return '<div class="note-actions admin-only"><button class="mini" type="button" data-edit-project="' + esc(project.id) + '">ویرایش عنوان، توضیح و پیشرفت</button><button class="mini danger" type="button" data-delete-project="' + esc(project.id) + '">حذف پروژه</button></div>';
         }
         const pieces = [].concat(project.processes || []).map((item, index) =>
           '<label class="field-label">عنوان فرآیند</label><input type="text" data-proc-rename="' + esc(project.id) + '" data-slot="' + index + '" value="' + esc(item.name || "") + '" />'
@@ -992,7 +992,7 @@
           ? '<label class="field-label">آخرین گزارش</label><textarea data-project-report="' + esc(project.id) + '">' + esc(latest.text || "") + "</textarea>"
           : "";
         const progress = Math.max(0, Math.min(100, Number(project.progress) || 0));
-        return '<div class="project-edit admin-only"><label class="field-label">عنوان پروژه</label><input type="text" data-project-name="' + esc(project.id) + '" value="' + esc(project.name) + '" /><label class="field-label">درصد پیشرفت</label><input type="text" inputmode="numeric" data-project-progress-form="' + esc(project.id) + '" value="' + progress + '" /><label class="field-label">توضیح</label><textarea data-project-desc="' + esc(project.id) + '">' + esc(project.remaining || (latest && latest.text) || "") + "</textarea>" + report + pieces + target + '<div class="note-actions"><button class="mini" type="button" data-save-project="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project>انصراف</button></div></div>';
+        return '<div class="project-edit admin-only"><label class="field-label">عنوان پروژه</label><input type="text" data-project-name="' + esc(project.id) + '" value="' + esc(project.name) + '" /><label class="field-label">درصد پیشرفت</label><input type="text" inputmode="numeric" data-project-progress-form="' + esc(project.id) + '" value="' + progress + '" /><label class="field-label">توضیح</label><textarea data-project-desc="' + esc(project.id) + '">' + esc(project.remaining || (latest && latest.text) || "") + "</textarea>" + report + pieces + target + '<div class="note-actions"><button class="mini danger" type="button" data-delete-project="' + esc(project.id) + '">حذف پروژه</button><button class="mini" type="button" data-save-project="' + esc(project.id) + '">ذخیره</button><button class="mini" type="button" data-cancel-project>انصراف</button></div></div>';
       }
       function saveProjectFields(projectId) {
         if (!isAdminView) return;
@@ -2412,6 +2412,30 @@
         showToast("به نسخه قبل برگشت.");
         await publishToSite();
       }
+      async function deleteProject(projectId) {
+        if (!isAdminView) return;
+        const project = (state.projects || []).find((item) => item.id === projectId);
+        if (!project) return;
+        const ok = window.confirm("پروژه «" + project.name + "» حذف شود؟ گزارش‌های همین پروژه هم از فهرست برداشته می‌شود. اگر اشتباه بود، بازگشت به عقب آن را برمی‌گرداند.");
+        if (!ok) return;
+        rememberUndo();
+        const name = project.name;
+        state.projects = (state.projects || []).filter((item) => item.id !== projectId);
+        const nameStillUsed = state.projects.some((item) => item.name === name);
+        (state.dailyReports || []).forEach((day) => {
+          day.items = (day.items || []).filter((item) => item.projectId !== projectId && (nameStillUsed || item.projectName !== name));
+        });
+        state.dailyReports = (state.dailyReports || []).filter((day) => (day.items || []).length);
+        if (!nameStillUsed) state.activityLog = (state.activityLog || []).filter((entry) => entry.projectName !== name);
+        if (editingProjectId === projectId) editingProjectId = "";
+        if (editingProjectNote === projectId) editingProjectNote = "";
+        editingReportId = "";
+        editingProcKey = "";
+        saveDraft();
+        render();
+        showToast("پروژه حذف شد.");
+        await publishToSite();
+      }
       async function deleteReport(projectId, updateId) {
         const found = findUpdate(projectId, updateId);
         if (!found.project || !found.update) return;
@@ -2585,6 +2609,11 @@
             openKpi = "";
           }
           render();
+          return;
+        }
+        const deleteProjectBtn = event.target.closest("[data-delete-project]");
+        if (deleteProjectBtn && isAdminView) {
+          deleteProject(deleteProjectBtn.getAttribute("data-delete-project"));
           return;
         }
         const editCard = event.target.closest("[data-edit-project]");
